@@ -1,0 +1,158 @@
+/* Ixia player. One plain look; the fonts come from the deck (--font-text, --font-headings, --font-code). */
+
+:root {
+  --ink: #16191d;
+  --mute: #5f6872;
+  --rule: #d9dee3;
+  --panel: #f3f5f7;
+  --accent: #2f5bd3;
+  --base: 20px;      /* body text before scaling; player.js reads it */
+  --measure: 720px;  /* the widest a paragraph gets before scaling: about 70 characters */
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #fff;
+  color: var(--ink);
+}
+
+/* Every slide is laid out (so it can be measured and diagrams can render); only the current one is visible. */
+.slide {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  visibility: hidden;
+  padding: 5vh 4vw;
+}
+.slide.current { visibility: visible; }
+.slide.current.overflows { overflow: auto; }
+
+/* The frame takes the scaled size; margin:auto centres it and still lets an oversized slide scroll from its top. */
+.frame {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+
+/* The content at its natural size, scaled as a whole by player.js. */
+.content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  transform-origin: 0 0;
+  font-family: var(--font-text);
+  font-size: var(--base);
+  line-height: 1.45;
+}
+.content > :first-child { margin-top: 0; }
+.content > :last-child { margin-bottom: 0; }
+
+.content :is(p, ul, ol, dl, blockquote, h1, h2, h3, h4, h5, h6) { max-width: var(--measure); }
+
+.content :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-headings);
+  line-height: 1.15;
+  margin: 0.9em 0 0.45em;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.content h1 { font-size: 2.4em; }
+.content h2 { font-size: 1.8em; }
+.content h3 { font-size: 1.4em; }
+.content h4 { font-size: 1.15em; }
+.content h5, .content h6 { font-size: 1em; }
+
+.content p, .content ul, .content ol, .content blockquote, .content table, .content pre { margin: 0.7em 0; }
+.content ul, .content ol { padding-left: 1.4em; }
+.content li + li { margin-top: 0.25em; }
+.content li > :is(ul, ol) { margin: 0.25em 0; }
+
+.content a { color: var(--accent); }
+.content strong { font-weight: 650; }
+
+.content code {
+  font-family: var(--font-code);
+  font-size: 0.88em;
+  background: var(--panel);
+  padding: 0.08em 0.3em;
+  border-radius: 0.25em;
+}
+.content pre {
+  font-family: var(--font-code);
+  font-size: 0.85em;
+  line-height: 1.4;
+  background: var(--panel);
+  padding: 0.8em 1em;
+  border-radius: 0.4em;
+  white-space: pre;
+}
+.content pre code { font-size: 1em; background: none; padding: 0; }
+
+.content blockquote {
+  margin-left: 0;
+  padding-left: 1em;
+  border-left: 0.25em solid var(--rule);
+  color: var(--mute);
+}
+
+.content table { border-collapse: collapse; }
+.content th, .content td { border: 1px solid var(--rule); padding: 0.35em 0.7em; text-align: left; vertical-align: top; }
+.content th { background: var(--panel); font-weight: 650; }
+
+.content hr { border: none; border-top: 1px solid var(--rule); margin: 1.2em 0; }
+
+.content img { max-width: var(--measure); height: auto; vertical-align: middle; }
+.slide.image .content img { max-width: none; display: block; }
+
+/* Mermaid: the code stays hidden until it has become a diagram. */
+.content pre.mermaid {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-family: var(--font-text);
+  font-size: 1em;
+  line-height: normal;
+  white-space: normal;  /* the diagram's HTML labels must not inherit the code block's spacing */
+  visibility: hidden;
+}
+.content pre.mermaid[data-processed] { visibility: inherit; }
+.content pre.mermaid svg { display: block; }
+/* Mermaid puts labels in <p> and other HTML: they must not take the slide's text styles. */
+.content .mermaid :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, table, pre) { margin: 0; max-width: none; }
+
+/* An embedded page gets the whole slide area; it lays itself out. */
+.slide.page .frame { width: 100%; height: 100%; }
+.slide.page iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #fff;
+}
+
+#counter, #more {
+  position: fixed;
+  bottom: 1.2vh;
+  font: 13px/1 var(--font-text);
+  color: var(--mute);
+  opacity: 0.7;
+  pointer-events: none;
+  user-select: none;
+}
+#counter { right: 1.5vw; font-variant-numeric: tabular-nums; }
+#counter.typing { opacity: 1; color: var(--accent); }
+#more { left: 1.5vw; display: none; }
+body.overflows #more { display: block; }
+
+.error { color: #b3261e; font-family: var(--font-code); white-space: pre-wrap; }
+
+/* Hidden until the slides are scaled (player.js adds .ready). */
+body:not(.ready) #deck { opacity: 0; }

@@ -1,0 +1,321 @@
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from ixia import BuildError
+from ixia.assets import svg_size
+from ixia.build import build, load_deck
+from ixia.cli import main
+from ixia.markdown import find_section, make_parser, normalize, render, strip_front_matter
+
+DOC = """\
+# Title
+
+Intro.
+
+## Introduction
+
+Hello.
+
+### Detail
+
+Deeper.
+
+## A note: with a colon
+
+Note text.
+
+# Second Chapter
+
+## Introduction
+
+The second one.
+"""
+
+
+def section(text, level, title):
+    md = make_parser()
+    content, warning = find_section(md, text, level, title, "test")
+    return content, warning
+
+
+def write(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def slides_of(out: Path) -> dict:
+    text = (out / "slides.js").read_text(encoding="utf-8")
+    return json.loads(text.removeprefix("window.IXIA = ").rstrip().removesuffix(";"))
+
+
+# ---- Sections ----
+
+
+def test_section_runs_to_next_heading_of_same_or_higher_level():
+    content, _ = section(DOC, 2, "Introduction")
+    assert content.startswith("## Introduction")
+    assert "### Detail" in content and "Deeper." in content
+    assert "A note" not in content
+
+
+def test_h1_section_runs_to_next_h1():
+    content, _ = section(DOC, 1, "Title")
+    assert "## A note" in content
+    assert "Second Chapter" not in content
+
+
+def test_deepest_section_stops_at_any_higher_heading():
+    content, _ = section(DOC, 3, "Detail")
+    assert content.strip() == "### Detail\n\nDeeper."
+
+
+def test_first_match_wins():
+    content, _ = section(DOC, 2, "Introduction")
+    assert "Hello." in content and "second one" not in content
+
+
+def test_forgiving_match():
+    content, warning = section(DOC, 2, "  a NOTE:   with a colon ")
+    assert "Note text." in content and warning is None
+
+
+def test_other_level_is_used_with_a_warning():
+    content, warning = section(DOC, 2, "Detail")
+    assert "Deeper." in content
+    assert warning and "level-3" in warning
+
+
+def test_no_level_matches_any():
+    content, warning = section(DOC, None, "Second Chapter")
+    assert content.startswith("# Second Chapter") and warning is None
+
+
+def test_missing_heading_lists_the_headings():
+    with pytest.raises(BuildError, match="heading not found.*## Introduction"):
+        section(DOC, 2, "Nope")
+
+
+def test_heading_inside_code_block_is_not_a_heading():
+    text = "## Real\n\n```\n## Not a heading\n```\n\nAfter.\n"
+    content, _ = section(text, 2, "Real")
+    assert "After." in content
+    with pytest.raises(BuildError):
+        section(text, 2, "Not a heading")
+
+
+def test_heading_with_emphasis_matches_plain_text():
+    content, _ = section("## The **big** `idea`!\n\nX\n", 2, "the big idea")
+    assert "X" in content
+
+
+def test_front_matter_is_dropped():
+    assert strip_front_matter("---\ntags: [a]\n---\n# T\n") == "# T\n"
+    assert strip_front_matter("---\n\nno end") == "---\n\nno end"
+
+
+def test_normalize():
+    assert normalize("  Hello   World: ") == "hello world"
+
+
+# ---- Rendering ----
+
+
+def test_mermaid_block_and_wikilinks():
+    html, mermaid = render(make_parser(), "```mermaid\nflowchart LR\n a-->b\n```\n\nSee [[Other note|that]].\n",
+                           lambda src, wiki: (src, None))
+    assert mermaid
+    assert '<pre class="mermaid">flowchart LR\n a--&gt;b\n</pre>' in html
+    assert "See that." in html
+
+
+def test_obsidian_image_width():
+    seen = []
+
+    def resolve(src, wiki):
+        seen.append((src, wiki))
+        return "assets/images/x.png", None
+
+    html, _ = render(make_parser(), "![[x.png|300]] and ![alt](y.png)\n", resolve)
+    assert seen == [("x.png", True), ("y.png", False)]
+    assert 'width="300"' in html
+
+
+def test_svg_size_from_viewbox(tmp_path):
+    only_box = write(tmp_path / "a.svg", '<?xml version="1.0"?><svg viewBox="0 0 550 1883"><svg width="1"/></svg>')
+    sized = write(tmp_path / "b.svg", '<svg width="10" height="20" viewBox="0 0 1 2"></svg>')
+    assert svg_size(only_box) == (550, 1883)
+    assert svg_size(sized) is None
+
+
+# ---- Building ----
+
+
+@pytest.fixture
+def deck(tmp_path):
+    write(tmp_path / "talk.md", DOC + "\n## Pictures\n\n![a](img/a.png) ![[b.png|100]]\n")
+    write(tmp_path / "img/a.png", "png")
+    write(tmp_path / "deep/er/b.png", "png")
+    write(tmp_path / "flow.mermaid", "flowchart LR\n a-->b\n")
+    write(tmp_path / "page/anim.html", '<link href="style.css"><img src="../up.png"><script src="https://x/y.js">')
+    write(tmp_path / "page/style.css", "body{}")
+    write(tmp_path / "pic.svg", '<svg viewBox="0 0 40 30"></svg>')
+    return write(
+        tmp_path / "talk.yaml",
+        """\
+title: Test
+resources:
+  pre: talk.md
+  dia: flow.mermaid
+  ani: page/anim.html
+  pic: pic.svg
+slides:
+  - pre.## Introduction
+  - pre.## A note: with a colon
+  - pre.## Pictures
+  - dia
+  - ani
+  - pic
+fonts:
+  code: JetBrains Mono
+scale:
+  min: 3%
+""",
+    )
+
+
+def test_build(deck, tmp_path):
+    out = tmp_path / "out"
+    result = build(deck, out, user_config=None)
+    assert result.slides == 6
+    data = slides_of(out)
+    assert data["title"] == "Test"
+    assert data["scale"] == {"min": 3.0, "max": 8.0}
+    kinds = [s["kind"] for s in data["slides"]]
+    assert kinds == ["text", "text", "text", "diagram", "page", "image"]
+    assert "Note text." in data["slides"][1]["html"]
+    pictures = data["slides"][2]["html"]
+    assert 'src="assets/images/a.png"' in pictures and 'src="assets/images/b.png"' in pictures
+    assert (out / "assets/images/a.png").is_file() and (out / "assets/images/b.png").is_file()
+    assert data["slides"][4]["src"] == "assets/pages/ani/anim.html"
+    assert (out / "assets/pages/ani/style.css").is_file()
+    assert any("../up.png" in w for w in result.warnings)
+    assert (data["slides"][5]["width"], data["slides"][5]["height"]) == (40, 30)
+    index = (out / "index.html").read_text()
+    assert "vendor/mermaid.min.js" in index and (out / "vendor/mermaid.min.js").is_file()
+    assert '--font-code: "JetBrains Mono",' in index
+    assert "<title>Test</title>" in index
+
+
+def test_no_mermaid_no_vendor(tmp_path):
+    write(tmp_path / "t.md", "## A\n\nText.\n")
+    deck = write(tmp_path / "d.json", json.dumps({"resources": {"t": "t.md"}, "slides": ["t.A"]}))
+    build(deck, tmp_path / "out")
+    assert not (tmp_path / "out/vendor").exists()
+    assert "mermaid" not in (tmp_path / "out/index.html").read_text()
+
+
+def test_rebuild_replaces_an_earlier_build_but_not_other_folders(deck, tmp_path):
+    out = tmp_path / "out"
+    build(deck, out)
+    (out / "stale.txt").write_text("x")
+    build(deck, out)
+    assert not (out / "stale.txt").exists()
+
+    other = tmp_path / "mine"
+    write(other / "keep.txt", "important")
+    with pytest.raises(BuildError, match="left alone"):
+        build(deck, other)
+    assert (other / "keep.txt").read_text() == "important"
+
+
+def test_user_config_and_deck_override(tmp_path):
+    write(tmp_path / "t.md", "## A\n")
+    write(tmp_path / "cfg/fonts/Serif.woff2", "font")
+    config = write(tmp_path / "cfg/config.yaml", "fonts:\n  headings: fonts/Serif.woff2\n  text: Inter\nscale:\n  max: 6%\n")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\nfonts: {text: Lato}\nscale: {min: 2}\n")
+    loaded = load_deck(deck, config)
+    assert loaded.settings.fonts["text"].name == "Lato"
+    assert loaded.settings.fonts["headings"].file == tmp_path / "cfg/fonts/Serif.woff2"
+    assert (loaded.settings.scale_min, loaded.settings.scale_max) == (2.0, 6.0)
+    build(deck, tmp_path / "out", config)
+    index = (tmp_path / "out/index.html").read_text()
+    assert re.search(r'@font-face \{ font-family: "ixia-headings"; src: url\("assets/fonts/Serif.woff2"\) format\("woff2"\)', index)
+
+
+@pytest.mark.parametrize(
+    "yaml_text, message",
+    [
+        ("resources: {t: t.md}\nslides: [x.A]\n", "no resource `x`"),
+        ("resources: {t: t.md}\nslides: [t.Nope]\n", "heading not found"),
+        ("resources: {t: missing.md}\nslides: [t]\n", "not found"),
+        ("resources: {t: t.txt}\nslides: [t]\n", "unknown kind of file"),
+        ("resources: {t: t.md}\nslides: [t]\nscale: {min: 9%}\n", "larger than scale.max"),
+        ("resources: {t: t.md}\nslides: [t]\ntheme: dark\n", "unknown keys: theme"),
+        ("resources: {t: t.md}\nslides: [t]\nfonts: {body: Inter}\n", "unknown font role"),
+        ("resources: {t: t.md, i: i.png}\nslides: [i.## A]\n", "not a Markdown file"),
+    ],
+)
+def test_errors(tmp_path, yaml_text, message):
+    write(tmp_path / "t.md", "## A\n\n![[nowhere.png]]\n")
+    write(tmp_path / "t.txt", "")
+    write(tmp_path / "i.png", "")
+    deck = write(tmp_path / "d.yaml", yaml_text)
+    with pytest.raises(BuildError, match=message):
+        build(deck, tmp_path / "out")
+
+
+def test_missing_image_stops_the_build(tmp_path):
+    write(tmp_path / "t.md", "## A\n\n![[nowhere.png]]\n")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\n")
+    with pytest.raises(BuildError, match=r"image not found: !\[\[nowhere.png\]\]"):
+        build(deck, tmp_path / "out")
+
+
+def test_obsidian_image_found_in_vault(tmp_path):
+    vault = tmp_path / "vault"
+    (vault / ".obsidian").mkdir(parents=True)
+    write(vault / "attachments/pic.png", "png")
+    write(vault / "notes/t.md", "## A\n\n![[pic.png]]\n")
+    deck = write(tmp_path / "decks/d.yaml", "resources: {t: ../vault/notes/t.md}\nslides: [t.A]\n")
+    build(deck, tmp_path / "out")
+    assert (tmp_path / "out/assets/images/pic.png").is_file()
+
+
+def test_cli(deck, tmp_path, capsys):
+    assert main(["build", str(deck), "-o", str(tmp_path / "o")]) == 0
+    assert "6 slides" in capsys.readouterr().out
+    assert main(["build", str(tmp_path / "nope.yaml")]) == 1
+    assert "deck file not found" in capsys.readouterr().err
+
+
+def test_pages_get_the_key_bridge(deck, tmp_path):
+    out = tmp_path / "out"
+    build(deck, out)
+    page = (out / "assets/pages/ani/anim.html").read_text()
+    assert page.startswith('<link href="style.css">')
+    assert 'ixia: "key"' in page and "Escape" in page
+
+
+@pytest.mark.parametrize("language", ["js", "javascript", "ts", "typescript", "python", "py", "kotlin", "kt"])
+def test_code_is_highlighted(language):
+    html, _ = render(make_parser(), f"```{language}\nval x = 1 // if\n```\n", lambda src, wiki: (src, None))
+    assert html.startswith(f'<pre class="highlight"><code class="language-{language}">')
+    assert "<span class=" in html
+
+
+def test_unknown_or_no_language_stays_plain():
+    md = make_parser()
+    for fence in ("```nosuchlanguage\n", "```\n"):
+        html, _ = render(md, fence + "a < b\n```\n", lambda src, wiki: (src, None))
+        assert "<span" not in html and "a &lt; b" in html
+
+
+def test_code_colours_are_scoped_to_slides():
+    from ixia.markdown import code_css
+
+    css = code_css()
+    assert css and all(line.startswith(".content pre.highlight .") for line in css.splitlines())

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FIFO Lifecycle</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical slide, stepped through on stage
+   IDEA the real mechanism: two processes and the named pipe between them, as the kernel sees it
+   PICTURE the writer, the pipe and the reader, with their state and the lines crossing the pipe
+   COLOUR white / night #16191c; Mycelium green, FIFO amber, Vivarium indigo, alarm red for errors
+   TYPE Inter Tight display + Inter text + JetBrains Mono for system calls
+   LAYOUT title and scenario tabs, the picture full width, then the step text beside the step list; phone: stacked, picture vertical */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--ink:light-dark(#15181b,#eef1f3);--mute:light-dark(#5d666e,#9aa4ad);--rule:light-dark(#dfe3e7,#2c3238);--panel:light-dark(#f4f6f8,#1e2226);--myc:light-dark(#1f8a4c,#4cc985);--mycbg:light-dark(#e9f7ef,#16301f);--fifo:light-dark(#c25e00,#f0a33c);--fifobg:light-dark(#fff3e2,#3a2a12);--viv:light-dark(#4a4fd8,#8c90ff);--vivbg:light-dark(#eef0ff,#1f2140);--bad:light-dark(#d81e10,#ff5b4d);--off:light-dark(#9aa4ad,#5d666e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font:600 clamp(30px,4vw,44px)/1.05 "Inter Tight",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.lede{color:var(--mute);margin:0 0 18px;max-width:68ch}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tabs button{font:500 15px Inter,sans-serif;padding:10px 14px;min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button:hover{background:var(--panel)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fig{position:relative;height:360px;border:1px solid var(--rule);border-radius:12px;background:var(--panel)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:Inter,sans-serif;font-size:14px;fill:var(--ink)}
+svg .t{font:600 18px "Inter Tight",sans-serif}
+svg .m{font-family:"JetBrains Mono",monospace;font-size:13px}
+svg .mute{fill:var(--mute)}
+.tok{animation:flow 2.4s linear infinite}
+.tok.back{animation-duration:1.8s}
+@keyframes flow{from{transform:translate(0,0);opacity:0}8%{opacity:1}92%{opacity:1}to{transform:translate(var(--dx),var(--dy));opacity:0}}
+.pulse{animation:pulse .5s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{from{transform:scale(.6);opacity:1}to{transform:scale(1.8);opacity:0}}
+.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:28px;margin-top:20px}
+.count{color:var(--mute);font-size:14px;margin:0}
+h2{font:600 26px/1.15 "Inter Tight",sans-serif;letter-spacing:-.01em;margin:4px 0 10px}
+.text{margin:0 0 12px;max-width:62ch}
+pre{overflow-x:auto;margin:0 0 16px;padding:12px 14px;border-radius:8px;background:var(--panel);border:1px solid var(--rule);font:13px/1.5 "JetBrains Mono",monospace}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctrl button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.ctrl button.primary{background:var(--viv);border-color:var(--viv);color:#fff}
+.ctrl button:disabled{opacity:.4;cursor:default}
+.ctrl span{color:var(--mute);font-size:14px}
+ol{margin:0;padding:0;list-style:none;border-left:2px solid var(--rule)}
+ol li{padding:7px 0 7px 14px;margin-left:-2px;border-left:2px solid transparent;color:var(--mute);cursor:pointer;font-size:15px}
+ol li[aria-current=step]{border-left-color:var(--viv);color:var(--ink);font-weight:600}
+.foot{color:var(--mute);font-size:14px;border-top:1px solid var(--rule);padding-top:14px;margin-top:24px}
+@media(max-width:820px){.fig{height:560px}.below{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.tok,.pulse{animation:none}}
+</style>
+</head>
+<body>
+
+<div class="band">
+  <h1>The FIFO between Mycelium and Vivarium</h1>
+  <p class="lede">Vivarium creates the named pipe and reads it; Mycelium writes JSON lines into it. Either can start, stop or restart first. Pick a case and step through it.</p>
+  <div class="tabs" id="tabs" role="group" aria-label="Case"></div>
+  <div class="fig" id="fig"><svg id="scene" role="img" aria-label="Mycelium, the FIFO and Vivarium"></svg></div>
+  <div class="below">
+    <div>
+      <p class="count" id="count"></p>
+      <h2 id="title"></h2>
+      <p class="text" id="text"></p>
+      <pre id="code"></pre>
+      <div class="ctrl">
+        <button id="prev">← Previous</button>
+        <button id="next" class="primary">Next →</button>
+        <button id="play">Play</button>
+        <span>or the arrow keys</span>
+      </div>
+    </div>
+    <ol id="steps"></ol>
+  </div>
+  <p class="foot">From Vivarium's <code>events/fifo.py</code> and Mycelium's <code>writer.py</code>. One writer per FIFO: several mycelia write into several FIFOs, which Vivarium merges by time. In Docker, both containers share the FIFO directory as a volume.</p>
+</div>
+
+<script>
+{
+// the state of each step: reader (viv), writer (myc), whether the FIFO exists, the queue, what crosses the pipe
+const S = (title, text, code, viv, myc, fifo, queue, flow, got) => ({ title, text, code, viv, myc, fifo, queue, flow, got })
+const CASES = {
+  start: { name: 'Starting', steps: [
+    S('Nothing runs yet', 'No process, no pipe. The path is only configured on both sides: events.fifos in Vivarium, fifo in Mycelium.', '# vivarium.yaml            # mycelium.yaml\nevents:                     fifo: ~/.vivarium/fifos/mycelium\n  fifos: [~/.vivarium/fifos/mycelium]', 'off', 'off', false, 0, null, ''),
+    S('Mycelium starts first', 'Its watchers run at once (proxy, Kafka, PostgreSQL…) and their events wait in a queue. The writer waits for the FIFO to exist: Mycelium never creates it.', 'while not path.exists(): sleep(1)   # events queue up meanwhile', 'off', 'waiting', false, 4, null, ''),
+    S('Vivarium starts and creates the FIFO', 'At startup Vivarium creates every configured FIFO that is missing, then a reader thread opens it for reading. That open blocks: there is no writer yet.', 'os.mkfifo(path, 0o600)\nopen(path, "rb")          # blocks until a writer opens it', 'blocked', 'retry', true, 6, null, ''),
+    S('Mycelium connects', 'The writer opens without blocking, and retries every second while nobody reads (ENXIO). Now a reader is waiting, so the open succeeds, and Vivarium\'s open returns.', 'fd = os.open(path, O_WRONLY | O_NONBLOCK)   # ENXIO: no reader yet, retry in 1 s', 'reading', 'connected', true, 6, null, ''),
+    S('The hello comes first', 'After every connect the writer sends a hello: its name, id and watchers. Vivarium logs it and takes the HTTP listeners into global.service.', '{"type":"hello","name":"mycelium","id":"mycelium-host-4711",\n "watchers":[{"kind":"http","source":"smarty-claims","listen":"127.0.0.1:18081",…}]}', 'reading', 'connected', true, 6, 'hello', 'hello → global.service'),
+    S('Then the queued events, then live ones', 'One compact JSON object per line. Vivarium reads line by line and merges the lines of all its FIFOs by timestamp before they reach the UI.', '{"type":"http","timestamp":"2026-12-06T10:15:02.120Z","source":"smarty-claims",…}\\n', 'reading', 'connected', true, 0, 'events', 'events → merge by time'),
+  ]},
+  myc: { name: 'Mycelium restarts', steps: [
+    S('Streaming', 'Both run; lines flow from Mycelium to Vivarium.', 'readline() → one event per line', 'reading', 'connected', true, 0, 'events', 'events → merge by time'),
+    S('Mycelium stops', 'Its process ends, which closes the writing end. Vivarium\'s readline returns end-of-file.', 'line = fifo.readline()     # b"": the writer is gone', 'eof', 'off', true, 0, null, 'end-of-file'),
+    S('Vivarium waits for the next writer', 'The FIFO stays on disk. The reader logs it and opens the FIFO again, blocking until a writer comes.', 'log: the writer closed it; waiting for the next one\nopen(path, "rb")          # blocks', 'blocked', 'off', true, 0, null, ''),
+    S('Mycelium starts again', 'A reader is already waiting, so its first open succeeds.', 'fd = os.open(path, O_WRONLY | O_NONBLOCK)   # succeeds at once', 'reading', 'connected', true, 2, null, ''),
+    S('A new hello', 'Every connect starts with a hello. Its listeners replace those of the previous hello on this FIFO in global.service.', '{"type":"hello",…,"watchers":[…]}', 'reading', 'connected', true, 2, 'hello', 'hello → global.service'),
+    S('Events again', 'What was queued during the start, then live events.', '{"type":"kafka",…}\\n', 'reading', 'connected', true, 0, 'events', 'events → merge by time'),
+  ]},
+  viv: { name: 'Vivarium restarts', steps: [
+    S('Streaming', 'Both run; lines flow from Mycelium to Vivarium.', 'readline() → one event per line', 'reading', 'connected', true, 0, 'events', 'events → merge by time'),
+    S('Vivarium stops', 'Its process ends, closing the reading end. The FIFO file stays where it is.', '# the reader is gone; the writer doesn\'t know yet', 'off', 'connected', true, 0, null, ''),
+    S('The next write fails', 'Writing into a pipe without a reader fails with EPIPE. The writer closes its end, and the event goes back to the front of the queue: nothing is lost.', 'os.write(fd, line)        # EPIPE\nqueue.appendleft(event); os.close(fd)', 'off', 'epipe', true, 1, 'epipe', ''),
+    S('Mycelium retries', 'Every second it opens again; while nobody reads, the open fails with ENXIO. Events keep queueing (up to 10 000, then the oldest are dropped).', 'os.open(path, O_WRONLY | O_NONBLOCK)   # ENXIO, again in 1 s', 'off', 'retry', true, 7, null, ''),
+    S('Vivarium starts again', 'The FIFO exists, so Vivarium keeps it and blocks in open; the writer\'s next attempt succeeds.', 'open(path, "rb")          # returns: a writer is there', 'reading', 'connected', true, 7, null, ''),
+    S('Hello, then the queued events', 'The hello first, then the queue, starting with the event whose write failed. Vivarium drops the line cut off by the failed write.', '{"type":"hello",…}\\n{"type":"http",…}\\n…', 'reading', 'connected', true, 0, 'events', 'hello, then the queue'),
+  ]},
+  idle: { name: 'Restart while idle', steps: [
+    S('Connected, but quiet', 'No events for a while: nothing is written, so a failed write can\'t tell Mycelium anything.', '# nothing to write', 'reading', 'connected', true, 0, null, ''),
+    S('Vivarium restarts quickly', 'The old reader is gone and a new Vivarium waits in open. Without a check, the writer would stay attached to the old pipe and the new Vivarium would get no hello.', 'open(path, "rb")          # the new Vivarium waits', 'blocked', 'connected', true, 0, null, ''),
+    S('The 250 ms check', 'Every 250 ms the writer opens the FIFO a second time without blocking: ENXIO means no reader. It also compares the path\'s inode with its open file, in case the FIFO was recreated.', 'os.close(os.open(path, O_WRONLY | O_NONBLOCK))   # ENXIO: no reader\nos.stat(path).st_ino != os.fstat(fd).st_ino     # another file', 'blocked', 'checking', true, 0, 'check', ''),
+    S('Reconnect and say hello', 'The writer reconnects, and the new Vivarium gets its hello. A restart faster than 250 ms goes unnoticed until the next write fails.', '{"type":"hello",…}', 'reading', 'connected', true, 0, 'hello', 'hello → global.service'),
+  ]},
+}
+const VIV = { off: ['stopped', 'off'], blocked: ['open() blocks', 'fifo'], reading: ['reading lines', 'viv'], eof: ['end-of-file', 'bad'] }
+const MYC = { off: ['stopped', 'off'], waiting: ['waiting for the FIFO', 'fifo'], retry: ['ENXIO: retry every 1 s', 'fifo'], connected: ['writing', 'myc'], epipe: ['write: EPIPE', 'bad'], checking: ['reader there? / 250 ms', 'fifo'] }
+
+let kase = 'start', step = 0, timer = null
+const $ = (id) => document.getElementById(id)
+const svg = $('scene')
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+function chip(x, y, [label, tone]) {
+  const w = label.length * 7.4 + 22
+  return `<rect x="${x}" y="${y}" width="${w}" height="26" rx="13" fill="var(--${tone})" opacity=".16"/><circle cx="${x + 12}" cy="${y + 13}" r="4" fill="var(--${tone})"/><text x="${x + 22}" y="${y + 18}" style="font-size:13px;font-weight:600;fill:var(--${tone === 'off' ? 'mute' : tone})">${esc(label)}</text>`
+}
+
+function draw() {
+  const s = CASES[kase].steps[step]
+  const W = svg.clientWidth, H = svg.clientHeight
+  const across = W >= 820
+  const pad = 18
+  // the two processes and the pipe between them
+  let A, B, P
+  if (across) {
+    const bw = Math.min(270, W * 0.29)
+    A = { x: pad, y: pad, w: bw, h: H - 2 * pad }
+    B = { x: W - pad - bw, y: pad, w: bw, h: H - 2 * pad }
+    P = { x1: A.x + A.w, y1: H / 2, x2: B.x, y2: H / 2 }
+  } else {
+    const bh = 170
+    A = { x: pad, y: pad, w: W - 2 * pad, h: bh }
+    B = { x: pad, y: H - pad - bh, w: W - 2 * pad, h: bh }
+    P = { x1: W / 2, y1: A.y + A.h, x2: W / 2, y2: B.y }
+  }
+  const box = (r, name, sub, tone, on) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="12" fill="var(--${tone}bg)" stroke="var(--${tone})" stroke-width="2" ${on ? '' : 'stroke-dasharray="6 6" opacity=".55"'}/><text class="t" x="${r.x + 16}" y="${r.y + 30}" style="fill:var(--${tone})">${name}</text><text class="mute" x="${r.x + 16}" y="${r.y + 50}">${sub}</text>`
+  let out = box(A, 'Mycelium', 'FifoWriter · the writer', 'myc', s.myc !== 'off') + chip(A.x + 16, A.y + 64, MYC[s.myc])
+  out += box(B, 'Vivarium', 'FifoReader · the reader', 'viv', s.viv !== 'off') + chip(B.x + 16, B.y + 64, VIV[s.viv])
+  // the queue: one block per event, at most 10 drawn
+  const qy = A.y + 112
+  out += `<text class="mute" x="${A.x + 16}" y="${qy}">queue · ${s.queue} event${s.queue === 1 ? '' : 's'}</text>`
+  for (let i = 0; i < Math.min(s.queue, 10); i++) out += `<rect x="${A.x + 16 + i * 20}" y="${qy + 10}" width="14" height="22" rx="3" fill="var(--myc)" opacity="${1 - i * 0.07}"/>`
+  // what Vivarium does with the lines
+  if (s.got) out += `<text class="mute" x="${B.x + 16}" y="${B.y + 112}">last lines</text><text x="${B.x + 16}" y="${B.y + 136}" style="font-weight:600">${esc(s.got)}</text>`
+  // the pipe
+  const len = across ? P.x2 - P.x1 : P.y2 - P.y1
+  const th = 46
+  const tube = across ? { x: P.x1, y: P.y1 - th / 2, w: len, h: th } : { x: P.x1 - th / 2, y: P.y1, w: th, h: len }
+  out += s.fifo
+    ? `<rect x="${tube.x}" y="${tube.y}" width="${tube.w}" height="${tube.h}" rx="10" fill="var(--fifobg)" stroke="var(--fifo)" stroke-width="2"/>`
+    : `<rect x="${tube.x}" y="${tube.y}" width="${tube.w}" height="${tube.h}" rx="10" fill="none" stroke="var(--off)" stroke-width="2" stroke-dasharray="5 6"/>`
+  const lx = across ? (P.x1 + P.x2) / 2 : P.x1 + th / 2 + 12
+  const ly = across ? P.y1 - th / 2 - 30 : (P.y1 + P.y2) / 2 - 8
+  const anchor = across ? 'middle' : 'start'
+  out += `<text class="m" x="${lx}" y="${ly}" text-anchor="${anchor}" style="fill:var(--${s.fifo ? 'fifo' : 'mute'})">~/.vivarium/fifos/mycelium</text>`
+  out += `<text class="mute" x="${lx}" y="${ly + 18}" text-anchor="${anchor}">${s.fifo ? 'named pipe (FIFO) · 0600' : 'not created yet'}</text>`
+  // what crosses it
+  const dx = across ? len - 70 : 0, dy = across ? 0 : len - 34
+  const sx = across ? P.x1 + 8 : P.x1 - 28, sy = across ? P.y1 - 13 : P.y1 + 6
+  const token = (label, tone, delay, back) => {
+    const tw = across ? 56 : 56
+    return `<g class="tok${back ? ' back' : ''}" style="--dx:${back ? -40 : dx}px;--dy:${back ? 0 : dy}px;animation-delay:${delay}s"><rect x="${sx + (back ? 30 : 0)}" y="${sy}" width="${tw}" height="26" rx="6" fill="var(--${tone})"/><text x="${sx + (back ? 30 : 0) + tw / 2}" y="${sy + 18}" text-anchor="middle" style="fill:#fff;font-size:12px;font-weight:600">${label}</text></g>`
+  }
+  if (s.flow === 'hello') out += token('hello', 'fifo', 0)
+  if (s.flow === 'events') out += token('hello', 'fifo', 0) + token('event', 'myc', 0.8) + token('event', 'myc', 1.6)
+  if (s.flow === 'epipe') out += token('EPIPE', 'bad', 0, true)
+  if (s.flow === 'check') {
+    const cx = across ? P.x1 + 14 : P.x1, cy = across ? P.y1 : P.y1 + 14
+    out += `<circle class="pulse" cx="${cx}" cy="${cy}" r="12" fill="none" stroke="var(--fifo)" stroke-width="3"/>`
+  }
+  svg.innerHTML = out
+}
+const ro = new ResizeObserver(draw)
+ro.observe(svg)
+
+function show() {
+  const c = CASES[kase], s = c.steps[step]
+  $('count').textContent = `${c.name} · step ${step + 1} of ${c.steps.length}`
+  $('title').textContent = s.title
+  $('text').textContent = s.text
+  $('code').textContent = s.code
+  $('prev').disabled = step === 0
+  $('next').disabled = step === c.steps.length - 1
+  $('steps').innerHTML = c.steps.map((x, i) => `<li data-i="${i}"${i === step ? ' aria-current="step"' : ''}>${esc(x.title)}</li>`).join('')
+  $('tabs').innerHTML = Object.entries(CASES).map(([k, v]) => `<button data-k="${k}" aria-pressed="${k === kase}">${esc(v.name)}</button>`).join('')
+  draw()
+}
+function go(by) {
+  const n = CASES[kase].steps.length
+  step = Math.max(0, Math.min(n - 1, step + by))
+  show()
+}
+function stop() {
+  clearInterval(timer)
+  timer = null
+  $('play').textContent = 'Play'
+}
+$('prev').onclick = () => { stop(); go(-1) }
+$('next').onclick = () => { stop(); go(1) }
+$('play').onclick = () => {
+  if (timer) return stop()
+  if (step === CASES[kase].steps.length - 1) step = -1
+  go(1)
+  $('play').textContent = 'Pause'
+  timer = setInterval(() => (step === CASES[kase].steps.length - 1 ? stop() : go(1)), 3500)
+}
+$('steps').onclick = (e) => { const li = e.target.closest('li'); if (li) { stop(); step = +li.dataset.i; show() } }
+$('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { stop(); kase = b.dataset.k; step = 0; show() } }
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') { stop(); go(1) }
+  if (e.key === 'ArrowLeft') { stop(); go(-1) }
+})
+show()
+}
+</script>
+</body>
+</html>

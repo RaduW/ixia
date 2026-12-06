@@ -1,0 +1,88 @@
+# Ixia
+
+Slides from Markdown sections, images, Mermaid diagrams and HTML pages. Each slide is **scaled to fill the
+screen**: few words come out large, many words come out small. See [docs/ixia-plan.md](docs/ixia-plan.md) for
+the ideas behind it.
+
+## Use
+
+```sh
+uv run ixia build talk.yaml            # writes talk-slides/ next to the deck
+uv run ixia build talk.yaml -o out/    # or a folder of your choice
+```
+
+Open `index.html` in the presentation folder: straight from disk, or served (`python -m http.server`). It
+needs no internet.
+
+## The deck file
+
+YAML (or the same in JSON). Paths are relative to the deck file; `~` works.
+
+```yaml
+title: My talk                 # optional; the browser tab
+
+resources:                     # an alias for each file
+  pre:  my_presentation.md
+  img1: img/my-first-image.png
+  dia1: my-diagram.mermaid     # or .mmd
+  ani:  my-animation.html
+
+slides:                        # one resource per slide, in order
+  - pre.## Introduction        # a section: the heading and what's under it
+  - pre.# First Chapter
+  - pre.### Another Slide
+  - pre                        # a whole Markdown file
+  - img1                       # an image
+  - dia1                       # a diagram
+  - ani                        # an embedded page
+
+fonts:                         # optional; by role: text, headings, code
+  text: Inter                  # a font name, used if installed
+  headings: fonts/Serif.woff2  # or a font file (.woff2, .woff, .ttf, .otf), bundled
+
+scale:                         # optional; the body text's size, in % of the screen height
+  min: 2.5%                    # denser slides scroll
+  max: 8%                      # sparser slides stop growing
+
+vault: ~/notes                 # optional; for ![[image]], when it isn't found above the note
+```
+
+- **A section** runs to the next heading of the same level or higher: `## A` includes its `###` parts.
+- **Headings match forgivingly:** case, spacing and trailing punctuation don't count, and the first match
+  wins. If no heading of that level matches, one of another level is used, with a warning.
+  `pre.Introduction` (no `#`) matches any level.
+- **Images in Markdown:** `![alt](path)` relative to the note, and Obsidian's `![[name.png]]` or
+  `![[name.png|300]]`, looked up next to the note, then in the vault. Every image is copied into the
+  presentation; a missing one stops the build.
+- **Code blocks are highlighted** when they name their language (```` ```kotlin ````): JavaScript, TypeScript,
+  Python, Kotlin and the several hundred other languages Pygments knows (`js`, `ts`, `py`, `kt` work too).
+  Without a language, or with one it doesn't know, a block stays plain.
+- **Mermaid** code blocks in Markdown render as diagrams too.
+- **Settings for every deck** (`fonts`, `scale`, `vault`) go in `~/.config/ixia/config.yaml`; the deck file
+  overrides them.
+
+## In the browser
+
+| Key | Does |
+|---|---|
+| → Space PageDown `n`, click | next slide |
+| ← Backspace PageUp `p`, click on the left fifth | previous slide |
+| ↓ ↑ | scroll a slide that doesn't fit, then next / previous |
+| Home End | first / last slide |
+| a number, then Enter | jump to that slide |
+| `f` | full screen |
+
+The slide number is in the address (`index.html#5`), so a reload stays on the slide.
+
+**Embedded pages:** a click inside a page gives it the keys, arrows included, so an animation can use
+them; the corner then says so. **Esc** (or a click beside the page) gives the keys back to the slides.
+**PageDown / PageUp** always change slides, even from inside a page, so a presenter clicker keeps working.
+
+## Development
+
+```sh
+uv run pytest
+```
+
+The player (`src/ixia/player/`) is plain HTML, CSS and JavaScript. Mermaid 12.4.1 is bundled in
+`src/ixia/player/vendor/` (MIT) and copied only into decks that use diagrams.

@@ -1,0 +1,27 @@
+# A deck that shows each kind of slide Ixia makes.
+title: Ixia demo
+
+resources:
+  title: title.md
+  pre:  talk.md
+  img1: img/corn-lily.svg
+  dia1: flow.mermaid
+  ani:  counter.html
+  fifo: fifo-lifecycle.html   # from Vivarium's presentation material
+
+slides:
+  - title
+  - pre.## Why
+  - pre.## A dense slide
+  - pre.## Code in four languages
+  - pre.## Code and a table
+  - pre.## A diagram in the text
+  - pre.## images              # forgiving: case doesn't matter
+  - pre.### One word
+  - img1
+  - dia1
+  - ani
+  - fifo
+
+fonts:
+  code: JetBrains Mono

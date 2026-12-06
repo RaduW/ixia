@@ -1,0 +1,205 @@
+"""Markdown as written in Obsidian: finding sections by heading, and rendering them to HTML."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+from typing import Callable
+
+from markdown_it import MarkdownIt
+from markdown_it.common.utils import escapeHtml
+from markdown_it.rules_inline import StateInline
+from markdown_it.token import Token
+from pygments import highlight as pygments_highlight
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import get_lexer_by_name
+from pygments.util import ClassNotFound
+
+from ixia import BuildError
+
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif", ".bmp"}
+
+# resolve_image(src, wiki) -> (the URL to use in the presentation, a size to set if the image has none)
+ImageResolver = Callable[[str, bool], tuple[str, tuple[float, float] | None]]
+
+_SIZE = re.compile(r"^\s*(\d+)(?:\s*x\s*(\d+))?\s*$")
+
+# Names people write after ``` that Pygments doesn't know as such.
+LANGUAGE_ALIASES = {"kt": "kotlin", "kts": "kotlin", "mjs": "javascript", "cjs": "javascript", "mts": "typescript",
+                    "cts": "typescript", "py3": "python", "shell": "bash", "zsh": "bash", "yml": "yaml"}
+CODE_STYLE = "default"  # Pygments style for code blocks; player.css gives the background
+
+
+def highlight(code: str, language: str) -> str | None:
+    """The code as highlighted HTML (spans with Pygments classes), or None for an unknown language."""
+    name = LANGUAGE_ALIASES.get(language.lower(), language.lower())
+    try:
+        lexer = get_lexer_by_name(name, stripnl=False, ensurenl=False)
+    except ClassNotFound:
+        return None
+    return pygments_highlight(code, lexer, HtmlFormatter(nowrap=True))
+
+
+def code_css() -> str:
+    """The colours for highlighted code, for the page: only the token rules, not Pygments' own background,
+    line height or line numbers."""
+    rules = HtmlFormatter(style=CODE_STYLE).get_style_defs(".content pre.highlight").splitlines()
+    return "\n".join(r for r in rules if r.startswith(".content pre.highlight .") and " .hll " not in r)
+
+
+def strip_front_matter(text: str) -> str:
+    """Drop a YAML front matter block (`---` … `---`) at the very start, as Obsidian notes have."""
+    lines = text.split("\n")
+    if lines and lines[0].strip() == "---":
+        for i in range(1, len(lines)):
+            if lines[i].strip() in ("---", "..."):
+                return "\n".join(lines[i + 1 :])
+    return text
+
+
+def _wikilink(state: StateInline, silent: bool) -> bool:
+    """`![[image.png|300]]` embeds an image; `[[Note|label]]` becomes its label as plain text."""
+    src, pos = state.src, state.pos
+    embed = src.startswith("![[", pos)
+    if not embed and not src.startswith("[[", pos):
+        return False
+    start = pos + (3 if embed else 2)
+    end = src.find("]]", start)
+    if end < 0:
+        return False
+    inner = src[start:end]
+    if "\n" in inner or not inner.strip():
+        return False
+    if not silent:
+        target, _, label = inner.partition("|")
+        target, label = target.strip(), label.strip()
+        is_image = PurePosixPath(target.split("#")[0]).suffix.lower() in IMAGE_SUFFIXES
+        if embed and is_image:
+            token = state.push("image", "img", 0)
+            token.attrs = {"src": target, "alt": ""}
+            token.meta = {"wiki": True}
+            alt = ""
+            size = _SIZE.match(label)
+            if size:
+                token.attrs["width"] = size.group(1)
+                if size.group(2):
+                    token.attrs["height"] = size.group(2)
+            else:
+                alt = label
+            text = Token("text", "", 0)
+            text.content = alt
+            token.children = [text]
+            token.content = alt
+        else:
+            # A link to a note, or an embedded note (out of scope): show its name.
+            token = state.push("text", "", 0)
+            token.content = label or target.lstrip("#").replace("#", " > ")
+    state.pos = end + 2
+    return True
+
+
+def make_parser() -> MarkdownIt:
+    md = MarkdownIt("commonmark", {"html": True}).enable(["table", "strikethrough"])
+    md.inline.ruler.before("link", "wikilink", _wikilink)
+
+    default_fence = md.renderer.rules["fence"]
+    default_image = md.renderer.rules["image"]
+
+    def fence(self, tokens, idx, options, env):  # noqa: ANN001
+        token = tokens[idx]
+        language = token.info.strip().split(maxsplit=1)[0] if token.info.strip() else ""
+        if language == "mermaid":
+            env["uses_mermaid"] = True
+            return f'<pre class="mermaid">{escapeHtml(token.content)}</pre>\n'
+        if language:
+            code = highlight(token.content, language)
+            if code is not None:
+                return f'<pre class="highlight"><code class="language-{escapeHtml(language)}">{code}</code></pre>\n'
+        return default_fence(tokens, idx, options, env)
+
+    def image(self, tokens, idx, options, env):  # noqa: ANN001
+        token = tokens[idx]
+        resolve: ImageResolver | None = env.get("resolve_image")
+        if resolve is not None:
+            src, size = resolve(str(token.attrGet("src") or ""), bool(token.meta.get("wiki")))
+            token.attrSet("src", src)
+            if size and not token.attrGet("width") and not token.attrGet("height"):
+                token.attrSet("width", f"{size[0]:g}")
+                token.attrSet("height", f"{size[1]:g}")
+        return default_image(tokens, idx, options, env)
+
+    md.add_render_rule("fence", fence)
+    md.add_render_rule("image", image)
+    return md
+
+
+@dataclass
+class Heading:
+    level: int
+    text: str  # plain text, as shown
+    line: int  # 0-based line where it starts
+
+
+def _plain(tokens: list[Token] | None) -> str:
+    parts: list[str] = []
+    for token in tokens or []:
+        if token.type in ("text", "code_inline"):
+            parts.append(token.content)
+        elif token.type in ("softbreak", "hardbreak"):
+            parts.append(" ")
+        elif token.type == "image":
+            parts.append(_plain(token.children))
+    return "".join(parts)
+
+
+def normalize(text: str) -> str:
+    """For forgiving heading matches: case, spacing and trailing punctuation don't count."""
+    text = unicodedata.normalize("NFKC", text).casefold()
+    text = " ".join(text.split())
+    return text.rstrip(" .:!?;,…").strip()
+
+
+def headings(md: MarkdownIt, text: str) -> list[Heading]:
+    tokens = md.parse(text, {})
+    found = []
+    for i, token in enumerate(tokens):
+        if token.type == "heading_open" and token.map:
+            found.append(Heading(int(token.tag[1]), _plain(tokens[i + 1].children).strip(), token.map[0]))
+    return found
+
+
+def find_section(md: MarkdownIt, text: str, level: int | None, title: str, where: str) -> tuple[str, str | None]:
+    """The heading and what's under it, up to the next heading of the same level or higher.
+
+    Returns the section's Markdown and a warning, if the match needed a different heading level.
+    """
+    wanted = normalize(title)
+    found = headings(md, text)
+    match = next((h for h in found if h.text and normalize(h.text) == wanted and level in (None, h.level)), None)
+    warning = None
+    if match is None and level is not None:
+        match = next((h for h in found if normalize(h.text) == wanted), None)
+        if match is not None:
+            warning = f"{where}: no level-{level} heading “{title}”; using the level-{match.level} one"
+    if match is None:
+        listed = ", ".join(f"{'#' * h.level} {h.text}" for h in found[:12])
+        more = " …" if len(found) > 12 else ""
+        hint = f" Headings in the file: {listed}{more}" if found else " The file has no headings."
+        raise BuildError(f"{where}: heading not found: “{title}”.{hint}")
+
+    lines = text.split("\n")
+    end = len(lines)
+    for h in found:
+        if h.line > match.line and h.level <= match.level:
+            end = h.line
+            break
+    return "\n".join(lines[match.line : end]).strip("\n") + "\n", warning
+
+
+def render(md: MarkdownIt, text: str, resolve_image: ImageResolver) -> tuple[str, bool]:
+    """HTML for the Markdown, and whether it holds Mermaid diagrams."""
+    env: dict = {"resolve_image": resolve_image}
+    html = md.render(text, env)
+    return html, bool(env.get("uses_mermaid"))

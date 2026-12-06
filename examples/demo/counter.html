@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Counter</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; font: 600 8vmin system-ui, sans-serif; }
+  button { font: inherit; padding: 0.2em 0.8em; border-radius: 0.3em; border: 2px solid #2f5bd3; background: #fff; }
+</style>
+</head>
+<body>
+<div>
+  <p>An embedded page: <span id="n">0</span></p>
+  <button onclick="document.getElementById('n').textContent++">+1</button>
+</div>
+</body>
+</html>

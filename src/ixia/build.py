@@ -1,0 +1,234 @@
+"""The build: a deck file and its sources in, a self-contained presentation directory out."""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+import shutil
+from dataclasses import dataclass, field
+from importlib import resources as package_files
+from pathlib import Path
+from typing import Any
+
+from ixia import BuildError, __version__, config
+from ixia.assets import AssetStore, ImageFinder, svg_size
+from ixia.markdown import IMAGE_SUFFIXES, code_css, find_section, make_parser, render, strip_front_matter
+
+MARKER = ".ixia-build"
+DECK_KEYS = ("title", "resources", "slides", *config.SETTING_KEYS)
+
+KINDS = {
+    **{suffix: "markdown" for suffix in (".md", ".markdown")},
+    **{suffix: "image" for suffix in IMAGE_SUFFIXES},
+    **{suffix: "diagram" for suffix in (".mermaid", ".mmd")},
+    **{suffix: "page" for suffix in (".html", ".htm")},
+}
+
+_HEADING_REF = re.compile(r"^(#{1,6})?\s*(.+?)\s*$", re.DOTALL)
+
+DEFAULT_FONTS = {
+    "text": 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    "code": 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+}
+DEFAULT_FONTS["headings"] = DEFAULT_FONTS["text"]
+
+
+@dataclass
+class Resource:
+    alias: str
+    path: Path
+    kind: str  # markdown, image, diagram, page
+
+
+@dataclass
+class Deck:
+    path: Path
+    title: str
+    resources: dict[str, Resource]
+    slides: list[str]
+    settings: config.Settings
+
+
+@dataclass
+class Result:
+    out_dir: Path
+    slides: int
+    warnings: list[str] = field(default_factory=list)
+
+
+def load_deck(path: Path, user_config: Path | None) -> Deck:
+    import yaml
+
+    if not path.is_file():
+        raise BuildError(f"deck file not found: {path}")
+    text = path.read_text(encoding="utf-8")
+    try:
+        data = json.loads(text) if path.suffix.lower() == ".json" else yaml.safe_load(text)
+    except (json.JSONDecodeError, yaml.YAMLError) as e:
+        raise BuildError(f"{path}: cannot be read: {e}") from None
+    if not isinstance(data, dict):
+        raise BuildError(f"{path}: expected `resources:` and `slides:`")
+    unknown = set(data) - set(DECK_KEYS)
+    if unknown:
+        raise BuildError(f"{path}: unknown keys: {', '.join(sorted(unknown))} (allowed: {', '.join(DECK_KEYS)})")
+
+    base = path.parent
+    raw_resources = data.get("resources")
+    if not isinstance(raw_resources, dict) or not raw_resources:
+        raise BuildError(f"{path}: `resources:` must give each file an alias, e.g. `pre: talk.md`")
+    resources: dict[str, Resource] = {}
+    for alias, value in raw_resources.items():
+        alias = str(alias)
+        if not isinstance(value, str) or not value.strip():
+            raise BuildError(f"{path}: resource `{alias}` must be a file path")
+        file = config.resolve_path(value.strip(), base)
+        kind = KINDS.get(file.suffix.lower())
+        if kind is None:
+            known = ", ".join(sorted(KINDS))
+            raise BuildError(f"{path}: resource `{alias}`: unknown kind of file {file.name} (known: {known})")
+        if not file.is_file():
+            raise BuildError(f"{path}: resource `{alias}` not found: {file}")
+        resources[alias] = Resource(alias, file, kind)
+
+    raw_slides = data.get("slides")
+    if not isinstance(raw_slides, list) or not raw_slides:
+        raise BuildError(f"{path}: `slides:` must list the slides, e.g. `- pre.## Introduction`")
+    slides = []
+    for n, entry in enumerate(raw_slides, 1):
+        if isinstance(entry, dict) and len(entry) == 1:
+            # YAML reads `- pre.## Lifecycle: the end` as a mapping; a heading may well hold ": ".
+            [(key, value)] = entry.items()
+            if isinstance(value, (str, int, float)):
+                entry = f"{key}: {value}"
+        if not isinstance(entry, str) or not entry.strip():
+            raise BuildError(f"{path}: slide {n} must be a reference such as `pre.## Introduction`, got {entry!r}")
+        slides.append(entry.strip())
+
+    settings = config.load_user_settings(user_config)
+    config.apply_settings(settings, data, base, str(path))
+    config.check(settings, str(path))
+
+    title = data.get("title")
+    return Deck(path, str(title) if title else path.stem, resources, slides, settings)
+
+
+def _font_css(settings: config.Settings, assets: AssetStore) -> str:
+    lines = []
+    variables = []
+    for role in config.FONT_ROLES:
+        font = settings.fonts.get(role)
+        stack = DEFAULT_FONTS[role]
+        if font is not None and font.file is not None:
+            family = f"ixia-{role}"
+            src = assets.add(font.file, "fonts")
+            lines.append(f'@font-face {{ font-family: "{family}"; src: url("{src}") format("{font.format}"); }}')
+            stack = f'"{family}", {stack}'
+        elif font is not None and font.name:
+            name = font.name.replace("\\", "").replace('"', "")
+            stack = f'"{name}", {stack}'
+        variables.append(f"  --font-{role}: {stack};")
+    return "\n".join([*lines, ":root {", *variables, "}"])
+
+
+def _prepare_out_dir(out_dir: Path) -> None:
+    """Refuse to overwrite a folder that isn't an earlier Ixia build."""
+    if out_dir.exists():
+        if not out_dir.is_dir():
+            raise BuildError(f"output exists and is not a folder: {out_dir}")
+        if any(out_dir.iterdir()):
+            if not (out_dir / MARKER).is_file():
+                raise BuildError(f"output folder is not empty and wasn't made by Ixia, so it is left alone: {out_dir}")
+            shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / MARKER).write_text(f"Made by ixia {__version__}; rebuilt (emptied) on every build.\n", encoding="utf-8")
+
+
+def build(deck_path: Path, out_dir: Path, user_config: Path | None = None) -> Result:
+    deck = load_deck(deck_path, user_config)
+    if out_dir.resolve() == deck_path.parent.resolve() or out_dir.resolve() in deck_path.resolve().parents:
+        raise BuildError(f"the output folder must not hold the deck file: {out_dir}")
+
+    _prepare_out_dir(out_dir)
+    result = Result(out_dir, len(deck.slides))
+    warnings = result.warnings
+    assets = AssetStore(out_dir)
+    images = ImageFinder(assets, deck.settings.vault, warnings)
+    md = make_parser()
+    uses_mermaid = False
+    texts: dict[Path, str] = {}
+
+    def markdown_text(resource: Resource) -> str:
+        if resource.path not in texts:
+            raw = resource.path.read_text(encoding="utf-8").replace("\r\n", "\n")
+            texts[resource.path] = strip_front_matter(raw)
+        return texts[resource.path]
+
+    slides: list[dict[str, Any]] = []
+    for n, entry in enumerate(deck.slides, 1):
+        where = f"{deck.path}: slide {n} `{entry}`"
+        if entry in deck.resources:
+            alias, heading = entry, None
+        else:
+            alias, dot, heading = entry.partition(".")
+            if not dot or alias not in deck.resources:
+                raise BuildError(f"{where}: no resource `{alias}` (defined: {', '.join(deck.resources)})")
+        resource = deck.resources[alias]
+        slide: dict[str, Any] = {"ref": entry}
+
+        if heading is not None:
+            if resource.kind != "markdown":
+                raise BuildError(f"{where}: `{alias}` is not a Markdown file, so it has no headings")
+            match = _HEADING_REF.match(heading)
+            if not match:
+                raise BuildError(f"{where}: no heading after `{alias}.`")
+            level = len(match.group(1)) if match.group(1) else None
+            section, warning = find_section(md, markdown_text(resource), level, match.group(2), where)
+            if warning:
+                warnings.append(warning)
+            content, mermaid = render(md, section, images.resolver(resource.path))
+            slide |= {"kind": "text", "html": content}
+        elif resource.kind == "markdown":
+            content, mermaid = render(md, markdown_text(resource), images.resolver(resource.path))
+            slide |= {"kind": "text", "html": content}
+        elif resource.kind == "image":
+            mermaid = False
+            slide |= {"kind": "image", "src": assets.add(resource.path, "images"), "alt": resource.path.stem}
+            size = svg_size(resource.path)
+            if size:
+                slide["width"], slide["height"] = size
+        elif resource.kind == "diagram":
+            mermaid = True
+            code = resource.path.read_text(encoding="utf-8")
+            slide |= {"kind": "diagram", "html": f'<pre class="mermaid">{html.escape(code)}</pre>'}
+        else:  # page
+            mermaid = False
+            slide |= {"kind": "page", "src": assets.add_page(resource.path, alias, warnings)}
+        uses_mermaid = uses_mermaid or mermaid
+        slides.append(slide)
+
+    player = package_files.files("ixia") / "player"
+    data = {
+        "title": deck.title,
+        "scale": {"min": deck.settings.scale_min, "max": deck.settings.scale_max},
+        "slides": slides,
+    }
+    (out_dir / "slides.js").write_text(
+        "window.IXIA = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8"
+    )
+    for name in ("player.js", "player.css"):
+        (out_dir / name).write_text((player / name).read_text(encoding="utf-8"), encoding="utf-8")
+    mermaid_script = ""
+    if uses_mermaid:
+        (out_dir / "vendor").mkdir(exist_ok=True)
+        for name in ("mermaid.min.js", "mermaid.LICENSE"):
+            (out_dir / "vendor" / name).write_bytes((player / "vendor" / name).read_bytes())
+        mermaid_script = '<script src="vendor/mermaid.min.js"></script>'
+    page = (player / "index.html").read_text(encoding="utf-8")
+    page = (
+        page.replace("{{TITLE}}", html.escape(deck.title))
+        .replace("{{FONTS}}", _font_css(deck.settings, assets) + "\n" + code_css())
+        .replace("{{MERMAID}}", mermaid_script)
+    )
+    (out_dir / "index.html").write_text(page, encoding="utf-8")
+    return result

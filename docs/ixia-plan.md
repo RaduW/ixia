@@ -1,0 +1,204 @@
+# Ixia: plan
+
+Status: **first version built** (2026-12-06): `ixia build` and the player do what sections 3 and 4
+describe; see the README for use. Section 6 records what the implementation decided along the way.
+
+## 1. What it is
+
+Ixia turns Markdown and other files into a presentation in the browser. A deck file lists the slides, each
+taken from a section of a Markdown file, an image, a diagram or an HTML page, and **each slide is scaled to
+fill the screen**: few words come out large, many words come out small, and a slide always fits the screen.
+
+It replaces the way presentations are made today in Obsidian Excalidraw: a frame holds a section (an H2 and
+its content), and the slideshow zooms to each frame, so the frame decides the size of everything in it. Ixia
+does the same from plain Markdown, without drawing frames by hand.
+
+## 2. The name
+
+The **Ixia** (corn lily) is a flower of the iris family. Iris was the first choice: a flower, the part of the
+eye that adjusts to the light (as a slide adjusts its scale to the screen), and the messenger of the Greek
+gods (a talk carries a message). But "iris" is used everywhere, so the name went to a short, rarer relative.
+It sits with the other nature-inspired projects, Vivarium and Mycelium.
+
+Known uses of the name: Ixia is also a brand of network test equipment (Keysight), and the PyPI package
+`ixia` is taken by an unrelated library. As a command, on npm and in Homebrew, the name was free (checked
+2026-12-06).
+
+## 3. The core idea
+
+Two stages:
+
+1. **Build** (a Python program): read the deck file, cut out the Markdown sections, collect the resources and
+   write a self-contained **presentation directory**.
+2. **Show** (the browser): open the directory's `index.html`, straight from disk or through a light web
+   server, and present it. Each slide is:
+   1. rendered at its natural size: the text as it flows, images, diagrams;
+   2. scaled as a whole (a CSS transform) to fill the screen with a margin, keeping its proportions: fewer
+      words, larger; more words, smaller. Everything on a slide scales together (text, images, diagrams), like
+      an Excalidraw frame; the text isn't reflowed to fit;
+   3. scaled again when the window changes size.
+
+### The deck file
+
+The slides aren't cut from the Markdown automatically. A deck file, in **YAML or JSON** (both accepted),
+first gives each resource an alias, then lists the slides in order, each referring to **one** resource:
+
+```yaml
+resources:
+  pre:  my_presentation.md
+  img1: img/my-first-image.png
+  dia1: my-diagram.mermaid
+  ani:  my-animation.html
+slides:
+  - pre.## Introduction
+  - pre.# First Chapter
+  - pre.## A note
+  - pre.### Another Slide
+  - img1
+  - ani
+```
+
+- **A Markdown section:** `alias.<heading>`, e.g. `pre.## Introduction`. The alias is everything before the
+  first `.`, so headings may contain dots.
+- **Where a section ends:** at the next heading of the same level or higher. `## A note` runs until the next
+  `##` or `#`, so it includes its `###` subsections. In the example, `### Another Slide` is therefore shown
+  twice: inside `## A note`, and as a slide of its own.
+- **Matching headings is forgiving, within reason:** case, extra spaces, and Markdown emphasis or trailing
+  punctuation in the heading don't matter. The first match in the file is used; later ones are ignored. A
+  reference that matches nothing stops the build with an error that names the entry.
+- **A whole resource:** `alias` alone: an image is shown as an image, a `.mermaid` file as a diagram, an
+  `.html` file as an embedded page (an iframe), a Markdown file as its whole text.
+- Paths are relative to the deck file.
+- The same Markdown file can serve several decks, in any order, and sections not listed stay off the slides
+  (notes, drafts).
+- One resource per slide for now; combining resources on a slide (a section with an image beside it) may come
+  later.
+
+### Images inside Markdown
+
+Both forms are supported, and the build copies every image it finds into `assets/`:
+
+- **`![alt](img/x.png)`**: the path is relative to the Markdown file.
+- **`![[x.png]]`** (Obsidian): looked up by file name, first next to the Markdown file, then anywhere in the
+  vault. The vault is the nearest folder above the Markdown file that holds `.obsidian/`, or the one the deck
+  file names (`vault:`). Without a vault, the note's folder and those below it are searched. Obsidian's width
+  suffix, `![[x.png|300]]`, is kept.
+- An image that can't be found stops the build with an error naming the file and the image.
+- Only images: embedding other notes (`![[Some note]]`) is out of scope.
+
+### Fonts
+
+No themes: one plain look, light. The deck file can choose the fonts, by role:
+
+```yaml
+fonts:
+  text:     Inter                 # a font name, used if installed
+  headings: fonts/Fraunces.woff2  # or a font file, copied into assets/
+  code:     JetBrains Mono
+```
+
+- A **font name** is used as is, with a sensible fallback, so it works only where the font is installed.
+- A **font file** (`.woff2`, `.woff`, `.ttf`, `.otf`), relative to the deck file, is copied into the
+  presentation, so the talk looks the same on any machine and without internet.
+- Any role left out uses the default (the system fonts).
+
+### Limits of scaling
+
+The limits are set on the **size of the body text on screen**, as a share of the screen height, so they mean
+the same on any screen. The defaults:
+
+```yaml
+scale:
+  min: 2.5%   # body text at least 27 px on a 1080 px-high screen: about 35 lines fit
+  max: 8%     # body text at most 86 px on a 1080 px-high screen
+```
+
+- **Too dense** (filling the screen would need text below `min`): the slide is shown at `min` and scrolls
+  vertically, and a small mark in a corner shows it doesn't fit. The fix is in the source: split the section
+  or trim it.
+- **Too sparse** (filling the screen would need text above `max`): the slide is shown at `max`, centred.
+  Headings scale with the text, so a one-heading slide still comes out large, just not absurdly.
+- Images, diagrams and embedded pages have no body text. They are scaled to fill the screen with the margin,
+  with no limits.
+
+### Configuration
+
+Settings (`fonts`, `scale`, `vault`) can be written in two places:
+
+- **The deck file**, for that deck.
+- **`~/.config/ixia/config.yaml`**, for every deck.
+
+A setting in the deck file overrides the same setting in the user config, which overrides the built-in
+default.
+
+### The build and the presentation directory
+
+```
+ixia build talk.yaml -o talk/
+```
+
+```
+talk/
+  index.html      the player: navigation, scaling
+  slides.js       the slides as data (a JavaScript file, not JSON: see below)
+  assets/         copied images and HTML pages, with what they refer to
+  vendor/         Markdown and Mermaid libraries, so a talk needs no internet
+```
+
+- **Opening it straight from disk must work.** A page opened as a file can't `fetch` other files, but it can
+  load scripts, images and iframes. So the slides are written as a script (`slides.js` sets a global), not as
+  JSON read at run time.
+- **The same directory can be served** by any light web server (`python -m http.server`), if a browser or an
+  embedded page needs it.
+- Proposal: the build turns the Markdown into HTML (one Markdown dialect, decided in one place), and the
+  browser only renders Mermaid and does the scaling.
+
+## 4. What it should do
+
+- **Navigation:** arrow keys, space, clicks; the slide number; jumping to a slide.
+- **Markdown as written in Obsidian:** headings, lists, emphasis, code blocks, tables, images, links.
+- **Diagrams:** Mermaid code blocks and `.mermaid` files render as diagrams.
+- **Embedded pages:** a slide can be an interactive HTML page (an iframe), e.g. the FIFO lifecycle animation
+  in Vivarium's `docs/presentation/fifo-lifecycle.html`.
+- **One screen:** the talk is given by sharing a single screen, so there is no presenter view and no speaker
+  notes.
+- **Works offline,** from a directory, without a server. The first deck to try it with is Vivarium's FIFO
+  material (`~/dev/vivarium/docs/presentation/`).
+
+## 5. Open questions
+
+- **Chapter slides:** a `#` section runs to the next `#`, so `pre.# First Chapter` holds the whole chapter,
+  `##` sections and all. A title slide therefore comes from its own small file today. Should a slide be able
+  to stop at the first subheading (e.g. `pre.# First Chapter` with only the text before its first `##`)?
+
+Later, not now: rebuilding and reloading on file changes; export to PDF or images; an Obsidian plugin.
+
+## 6. Decided while building
+
+- **Markdown is rendered at build time** (markdown-it-py: CommonMark with tables and strikethrough, raw HTML
+  allowed). Code blocks that name their language are highlighted at build time too, with Pygments
+  (its `default` colours), so the page needs no highlighting script. The browser only draws Mermaid diagrams
+  and scales. Wiki links `[[Note|label]]` show their label
+  as plain text; YAML front matter is dropped.
+- **The slide's natural size:** paragraphs, lists and headings wrap at 720 px (about 70 characters) of 20 px
+  body text; code blocks, tables and diagrams take their own width. The whole is then scaled.
+- **Images, standalone diagrams and SVGs** fill the screen with no limits. An SVG that gives only a `viewBox`
+  gets its size from it, else it would have none in an `<img>`.
+- **Embedded pages** take the whole slide area (less the margin) and lay themselves out: they aren't scaled.
+  They load when their slide is first shown. A click inside gives the page the keys, arrows included (the
+  FIFO animation steps with them); the corner says so. Esc or a click beside the page gives them back.
+  PageDown and PageUp always change slides (presenter clickers). For this the build adds a small script to
+  each copied page that hands those three keys back to the slides. Local files the page refers to (`src`, `href`) are copied with it; references that go
+  up (`../`) are not, with a warning.
+- **Nothing is scaled before the fonts are loaded and the diagrams drawn;** the deck stays invisible until
+  then. Scaling earlier makes Mermaid measure flowchart labels wrong.
+- **Slide references in YAML:** `- pre.## Lifecycle: the end` is read by YAML as a mapping; Ixia turns it
+  back into the text, so headings with `: ` need no quotes.
+- **Keys:** → Space PageDown `n` next; ← Backspace PageUp `p` previous; ↓ ↑ scroll a slide that doesn't fit,
+  then move on; Home, End; a number and Enter jumps; `f` full screen. A click moves on; a click on the left
+  fifth goes back. The slide number is kept in the address (`#5`).
+- **The output folder** is emptied and rebuilt on every build, but only if an earlier build made it (it holds
+  `.ixia-build`); any other non-empty folder is left alone, with an error.
+- **Mermaid 12.4.1** is bundled (MIT, 5.7 MB) and copied only into decks that have diagrams.
+- **The package name:** `ixia` is taken on PyPI, so publishing would need another distribution name (the
+  command can stay `ixia`).

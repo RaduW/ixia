@@ -1,0 +1,7 @@
+sequenceDiagram
+    participant D as Deck file
+    participant B as ixia build
+    participant P as Player
+    D->>B: resources and slides
+    B->>P: index.html, slides.js, assets
+    P->>P: scale each slide to the screen
