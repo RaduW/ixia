@@ -11,7 +11,8 @@ from ixia import BuildError
 
 FONT_ROLES = ("text", "headings", "code")
 FONT_FILE_SUFFIXES = {".woff2": "woff2", ".woff": "woff", ".ttf": "truetype", ".otf": "opentype"}
-SETTING_KEYS = ("fonts", "scale", "vault")
+SETTING_KEYS = ("fonts", "scale", "vault", "transition")
+TRANSITIONS = ("none", "fade", "canvas")
 
 DEFAULT_SCALE_MIN = 2.5  # body text, in % of the screen height
 DEFAULT_SCALE_MAX = 8.0
@@ -36,6 +37,7 @@ class Settings:
     scale_min: float = DEFAULT_SCALE_MIN
     scale_max: float = DEFAULT_SCALE_MAX
     vault: Path | None = None
+    transition: str = "fade"
 
 
 def user_config_path() -> Path:
@@ -102,6 +104,12 @@ def apply_settings(settings: Settings, data: dict[str, Any], base_dir: Path, sou
             settings.scale_min = parse_percent(scale["min"], f"{source}: scale.min")
         if "max" in scale:
             settings.scale_max = parse_percent(scale["max"], f"{source}: scale.max")
+
+    if "transition" in data and data["transition"] is not None:
+        transition = str(data["transition"]).strip().lower()
+        if transition not in TRANSITIONS:
+            raise BuildError(f"{source}: unknown transition `{data['transition']}` (use {', '.join(TRANSITIONS)})")
+        settings.transition = transition
 
     if "vault" in data and data["vault"] is not None:
         vault = resolve_path(str(data["vault"]), base_dir)

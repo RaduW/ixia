@@ -25,3 +25,5 @@ slides:
 
 fonts:
   code: JetBrains Mono
+
+transition: canvas   # none, fade or canvas

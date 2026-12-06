@@ -211,6 +211,7 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None) -> Re
     data = {
         "title": deck.title,
         "scale": {"min": deck.settings.scale_min, "max": deck.settings.scale_max},
+        "transition": deck.settings.transition,
         "slides": slides,
     }
     (out_dir / "slides.js").write_text(

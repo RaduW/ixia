@@ -256,6 +256,7 @@ def test_user_config_and_deck_override(tmp_path):
         ("resources: {t: t.md}\nslides: [t]\nscale: {min: 9%}\n", "larger than scale.max"),
         ("resources: {t: t.md}\nslides: [t]\ntheme: dark\n", "unknown keys: theme"),
         ("resources: {t: t.md}\nslides: [t]\nfonts: {body: Inter}\n", "unknown font role"),
+        ("resources: {t: t.md}\nslides: [t]\ntransition: wipe\n", "unknown transition `wipe`"),
         ("resources: {t: t.md, i: i.png}\nslides: [i.## A]\n", "not a Markdown file"),
     ],
 )
@@ -319,3 +320,16 @@ def test_code_colours_are_scoped_to_slides():
 
     css = code_css()
     assert css and all(line.startswith(".content pre.highlight .") for line in css.splitlines())
+
+
+def test_transition_default_user_config_and_deck(tmp_path):
+    write(tmp_path / "t.md", "## A\n")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\n")
+    build(deck, tmp_path / "out")
+    assert slides_of(tmp_path / "out")["transition"] == "fade"
+    config = write(tmp_path / "config.yaml", "transition: canvas\n")
+    build(deck, tmp_path / "out", config)
+    assert slides_of(tmp_path / "out")["transition"] == "canvas"
+    write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\ntransition: None\n")
+    build(deck, tmp_path / "out", config)
+    assert slides_of(tmp_path / "out")["transition"] == "none"

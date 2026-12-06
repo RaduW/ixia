@@ -50,6 +50,8 @@ scale:                         # optional; the body text's size, in % of the scr
   min: 2.5%                    # denser slides scroll
   max: 8%                      # sparser slides stop growing
 
+transition: fade               # optional: none, fade (the default) or canvas
+
 vault: ~/notes                 # optional; for ![[image]], when it isn't found above the note
 ```
 
@@ -64,7 +66,12 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
   Python, Kotlin and the several hundred other languages Pygments knows (`js`, `ts`, `py`, `kt` work too).
   Without a language, or with one it doesn't know, a block stays plain.
 - **Mermaid** code blocks in Markdown render as diagrams too.
-- **Settings for every deck** (`fonts`, `scale`, `vault`) go in `~/.config/ixia/config.yaml`; the deck file
+- **Transitions:** `none` shows the next slide at once; `fade` crossfades; `canvas` lays the slides side by
+  side, each to the right of the previous one with half a screen of space between, at its own size, and
+  moves a camera from one to the next,
+  zooming straight in or out to the next slide's size (never out and back in). With the system's "reduce motion"
+  setting, `canvas` becomes `fade`.
+- **Settings for every deck** (`fonts`, `scale`, `vault`, `transition`) go in `~/.config/ixia/config.yaml`; the deck file
   overrides them.
 
 ## In the browser
@@ -77,8 +84,13 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
 | Home End | first / last slide |
 | a number, then Enter | jump to that slide |
 | `f` | full screen |
+| `t` | restart the timer |
 
 The slide number is in the address (`index.html#5`), so a reload stays on the slide.
+
+**The timer** (bottom left) starts when you reach slide 2 and shows the time so far and, in parentheses, an
+estimate of the time left (`2:00  (9:00)`): the time so far × the slides after this one ÷ the slides seen since slide 2 (this one included).
+A reload doesn't reset it; `t` does.
 
 **Embedded pages:** a click inside a page gives it the keys, arrows included, so an animation can use
 them; the corner then says so. **Esc** (or a click beside the page) gives the keys back to the slides.

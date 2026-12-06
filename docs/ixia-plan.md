@@ -197,6 +197,18 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
 - **Keys:** → Space PageDown `n` next; ← Backspace PageUp `p` previous; ↓ ↑ scroll a slide that doesn't fit,
   then move on; Home, End; a number and Enter jumps; `f` full screen. A click moves on; a click on the left
   fifth goes back. The slide number is kept in the address (`#5`).
+- **Transitions** (`transition:` in the deck or the user config): `none`, `fade` (250 ms crossfade, the
+  default) and `canvas`. The player is built on the canvas in every mode: the slides lie side by side at
+  their natural size, each to the right of the previous one, and a camera (a point and a scale) picks what
+  the screen shows. Each slide sits in the middle of its page (the area the screen covers at the slide's
+  own scale), and neighbouring pages are half a page apart, so a transition passes over empty space.
+  `canvas` moves the camera (1.1 s, 1.5 s for jumps): the centre moves straight, and the
+  scale goes straight from one slide's to the next's: a zoom in towards a sparse slide, a zoom out towards a
+  busy one, never a zoom out followed by a zoom in. A slide too tall for the screen is read by
+  moving the camera down (↓, mouse wheel). With "reduce motion" set in the system, `canvas` becomes `fade`.
+- **A timer** in the bottom left starts when slide 2 is first reached (the title slide doesn't count) and
+  shows the time so far and, in parentheses, an estimate of the time left: the time so far × the slides after the current
+  one ÷ the slides seen from slide 2 to the current one. It survives a reload of the tab; `t` restarts it.
 - **The output folder** is emptied and rebuilt on every build, but only if an earlier build made it (it holds
   `.ixia-build`); any other non-empty folder is left alone, with an error.
 - **Mermaid 12.4.1** is bundled (MIT, 5.7 MB) and copied only into decks that have diagrams.
