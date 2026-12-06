@@ -4,6 +4,12 @@ Slides from Markdown sections, images, Mermaid diagrams and HTML pages. Each sli
 screen**: few words come out large, many words come out small. See [docs/ixia-plan.md](docs/ixia-plan.md) for
 the ideas behind it.
 
+## The name
+
+The **Ixia** (corn lily) is a flower of the iris family. Iris was the first choice: the part of the eye that
+adjusts to the light, as a slide adjusts its scale to the screen, and the messenger of the Greek gods, as a
+talk carries a message. "iris" is used by too many projects so a relative of the Iris was chosen.
+
 ## Use
 
 ```sh
