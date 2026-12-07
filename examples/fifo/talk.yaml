@@ -1,13 +1,13 @@
 # The FIFO between Mycelium and Vivarium, from Vivarium's presentation material.
-# The paths point into a Vivarium checkout at ~/dev/vivarium.
+# Copied from ~/dev/vivarium/docs/presentation (the .d2 and .excalidraw sources too).
 title: The FIFO between Mycelium and Vivarium
 
 resources:
-  readme:    ~/dev/vivarium/docs/presentation/README.md
-  overview:  ~/dev/vivarium/docs/presentation/fifo-overview.svg
-  lifecycle: ~/dev/vivarium/docs/presentation/fifo-lifecycle.svg
-  sequence:  ~/dev/vivarium/docs/presentation/fifo-lifecycle.mermaid.md
-  animation: ~/dev/vivarium/docs/presentation/fifo-lifecycle.html
+  readme:    README.md
+  overview:  fifo-overview.svg
+  lifecycle: fifo-lifecycle.svg
+  sequence:  fifo-lifecycle.mermaid.md
+  animation: fifo-lifecycle.html
 
 slides:
   - readme

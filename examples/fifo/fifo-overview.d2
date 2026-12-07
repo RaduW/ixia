@@ -1,0 +1,57 @@
+# Mycelium → FIFO → Vivarium: who creates the FIFO, who opens it, what flows through it.
+# Render: d2 --pad 40 fifo-overview.d2 fifo-overview.svg   (top to bottom: half a slide, next to the text)
+direction: down
+
+system: "System under observation\n(services, PostgreSQL,\nKafka, log files)" {
+  style: {fill: "#f4f4f5"; border-radius: 8}
+}
+
+mycelium: "Mycelium · the writer" {
+  style: {fill: "#ecfdf5"; stroke: "#059669"; border-radius: 8; font-size: 22}
+  watchers: "watchers\nHTTP proxy · Kafka · PostgreSQL\nlogs · status" {style.border-radius: 6}
+  queue: "queue\n≤ 10 000 events\n(oldest dropped)" {shape: queue}
+  writer: {
+    shape: rectangle
+    style: {fill: "#ffffff"; stroke: "#059669"; border-radius: 6}
+    label: |`md
+      **FifoWriter**
+      - waits for the FIFO to exist
+      - `open(O_WRONLY | O_NONBLOCK)`
+      - no reader (`ENXIO`): retry every 1 s
+      - reader still there? check every 250 ms
+      - `EPIPE`: event back in the queue
+    `|
+  }
+  watchers -> queue: "events"
+  queue -> writer
+}
+
+fifo: "~/.vivarium/fifos/mycelium\n\nnamed pipe (FIFO) · mode 0600" {
+  shape: hexagon
+  width: 300
+  style: {fill: "#fef3c7"; stroke: "#d97706"; font-size: 16}
+}
+
+vivarium: "Vivarium · the reader" {
+  style: {fill: "#eef2ff"; stroke: "#6366f1"; border-radius: 8; font-size: 22}
+  reader: {
+    shape: rectangle
+    style: {fill: "#ffffff"; stroke: "#6366f1"; border-radius: 6}
+    label: |`md
+      **FifoReader** · a thread per FIFO
+      - creates the FIFO at startup (`mkfifo`)
+      - `open(O_RDONLY)` blocks until a writer opens it
+      - reads line by line
+      - end-of-file: waits for the next writer
+    `|
+  }
+  hello: "hello → global\n{service: {…}}" {style.border-radius: 6}
+  merge: "merge by timestamp\n→ store → UI" {style.border-radius: 6}
+  reader -> hello: "hello"
+  reader -> merge: "events"
+}
+
+system -> mycelium.watchers: "observed"
+mycelium.writer -> fifo: "② opens · writes JSON lines\nhello first, then events" {style: {stroke-width: 3; stroke: "#d97706"}}
+fifo -> vivarium.reader: "③ reads" {style: {stroke-width: 3; stroke: "#d97706"}}
+vivarium.reader -> fifo: "① creates" {style: {stroke-dash: 4; stroke: "#6366f1"}}

@@ -1,0 +1,50 @@
+# The FIFO's lifecycle: start, Mycelium restarting, Vivarium restarting.
+# Render: d2 --pad 40 fifo-lifecycle.d2 fifo-lifecycle.svg
+shape: sequence_diagram
+
+viv: "Vivarium\nFifoReader" {style: {fill: "#eef2ff"; stroke: "#6366f1"}}
+fifo: "~/.vivarium/fifos/mycelium\n(FIFO)" {style: {fill: "#fef3c7"; stroke: "#d97706"}}
+myc: "Mycelium\nFifoWriter" {style: {fill: "#ecfdf5"; stroke: "#059669"}}
+
+start: "Start (either order)" {
+  viv -> fifo: "mkfifo (if missing)"
+  viv -> fifo: "open(O_RDONLY): blocks"
+  myc -> myc: "watchers run, events queue up"
+  myc -> fifo: "open(O_WRONLY | O_NONBLOCK)"
+  fifo -> myc: "ENXIO? no reader yet: retry in 1 s" {style.stroke-dash: 3}
+  myc -> fifo: "open succeeds"
+  fifo -> viv: "open() returns: a writer is there" {style.stroke-dash: 3}
+}
+
+flow: "Streaming" {
+  myc -> fifo: "hello {name, id, watchers…}" {style: {stroke: "#d97706"; stroke-width: 2}}
+  fifo -> viv: "hello → log, global.service"
+  myc -> fifo: "queued events, then live events" {style: {stroke: "#d97706"; stroke-width: 2}}
+  fifo -> viv: "readline → merge by timestamp"
+}
+
+myc_restart: "Mycelium stops and starts again" {
+  myc -> fifo: "close (process ends)"
+  fifo -> viv: "end-of-file" {style.stroke-dash: 3}
+  viv -> fifo: "open(O_RDONLY): blocks again"
+  myc -> fifo: "open succeeds"
+  myc -> fifo: "hello, events" {style: {stroke: "#d97706"; stroke-width: 2}}
+  fifo -> viv: "lines"
+}
+
+viv_restart: "Vivarium stops and starts again" {
+  viv -> fifo: "close (process ends)"
+  myc -> fifo: "write"
+  fifo -> myc: "EPIPE: the event goes back to the front of the queue" {style.stroke-dash: 3}
+  myc -> fifo: "open: ENXIO, retry every 1 s"
+  viv -> fifo: "open(O_RDONLY): blocks"
+  myc -> fifo: "open succeeds"
+  myc -> fifo: "hello, the queued events (the failed one first)" {style: {stroke: "#d97706"; stroke-width: 2}}
+  fifo -> viv: "lines"
+}
+
+idle: "Vivarium restarts while Mycelium is idle" {
+  myc -> fifo: "every 250 ms: still a reader? same file (inode)?"
+  fifo -> myc: "no reader (ENXIO) or another file" {style.stroke-dash: 3}
+  myc -> fifo: "reconnect → hello"
+}

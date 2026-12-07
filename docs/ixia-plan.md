@@ -159,11 +159,11 @@ talk/
 - **Markdown as written in Obsidian:** headings, lists, emphasis, code blocks, tables, images, links.
 - **Diagrams:** Mermaid code blocks and `.mermaid` files render as diagrams.
 - **Embedded pages:** a slide can be an interactive HTML page (an iframe), e.g. the FIFO lifecycle animation
-  in Vivarium's `docs/presentation/fifo-lifecycle.html`.
+  in `examples/fifo/fifo-lifecycle.html`.
 - **One screen:** the talk is given by sharing a single screen, so there is no presenter view and no speaker
   notes.
 - **Works offline,** from a directory, without a server. The first deck to try it with is Vivarium's FIFO
-  material (`~/dev/vivarium/docs/presentation/`).
+  material (`examples/fifo/`, copied from Vivarium).
 
 ## 5. Open questions
 
