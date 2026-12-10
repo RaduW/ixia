@@ -32,6 +32,8 @@ resources:                     # an alias for each file
   img1: img/my-first-image.png
   dia1: my-diagram.mermaid     # or .mmd
   ani:  my-animation.html
+  live: http://127.0.0.1:8090/ # a page shown live from where it is served
+  big:  {url: http://127.0.0.1:8090/, zoom: 1.5}  # a page with a zoom (also {file: x.html, zoom: …})
 
 slides:                        # one resource per slide, in order
   - pre.## Introduction        # a section: the heading and what's under it
@@ -98,6 +100,16 @@ A reload doesn't reset it; `t` does.
 **Embedded pages:** a click inside a page gives it the keys, arrows included, so an animation can use
 them; the corner then says so. **Esc** (or a click beside the page) gives the keys back to the slides.
 **PageDown / PageUp** always change slides, even from inside a page, so a presenter clicker keeps working.
+
+**Live pages** (`http://` or `https://`) are shown from where they are served, not copied, so the server
+must be running during the talk. A live page loads when its slide is shown and is unloaded when you move on (a
+browser opens only six connections to one server, and Vivarium keeps three open); a copied page loads one slide
+early and stays.
+Ixia can't add its key script to a live page: Esc, PageDown and PageUp come back to the slides only if the page
+sends them (`parent.postMessage({ixia: "key", key}, "*")`, as Vivarium does in embed mode); otherwise a click
+beside the page gives the keys back. **`zoom`** lays a page out that much smaller and shows it that much larger
+(0.25–4), for an app whose text is too small on a shared screen. `examples/vivarium/` shows Vivarium live:
+`?study=<name>&panel=<title>&embed=1` shows one panel of a saved study alone, without Vivarium's menus.
 
 ## Development
 

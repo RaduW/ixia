@@ -64,7 +64,7 @@
     }
     slide.appendChild(content);
     deck.appendChild(slide);
-    slides.push({ el: slide, content: content, kind: spec.kind, x: 0, y: 0, w: 1, h: 1 });
+    slides.push({ el: slide, content: content, kind: spec.kind, live: !!spec.live, zoom: spec.zoom || 1, x: 0, y: 0, w: 1, h: 1 });
   });
 
   // ---- The canvas and the camera ----
@@ -83,9 +83,10 @@
     let x = 0, previousPage = 0;
     slides.forEach(function (s, i) {
       if (s.kind === "page") {
-        // A page has no size of its own: it gets the screen's, so it is shown unscaled.
-        s.content.style.width = a.w + "px";
-        s.content.style.height = a.h + "px";
+        // A page has no size of its own: it gets the screen's, so it is shown unscaled; with a zoom it is
+        // laid out that much smaller and so shown that much larger.
+        s.content.style.width = a.w / s.zoom + "px";
+        s.content.style.height = a.h / s.zoom + "px";
       }
       s.w = s.content.offsetWidth || 1;
       s.h = s.content.offsetHeight || 1;
@@ -226,6 +227,27 @@
     window.focus();
   }
 
+  // A copied page loads when the slide before it is shown, so it is ready, and then stays. A live page loads
+  // only when its own slide is shown and is unloaded once the slide is left: a browser opens at most six
+  // connections to one server, and an app that keeps a few streams open (Vivarium: three) would starve
+  // the next one.
+  function loadPages(i) {
+    [slides[i], slides[i + 1]].forEach(function (p) {
+      if (p && p.kind === "page" && !p.loaded && (!p.live || p === slides[i])) {
+        p.content.src = p.content.dataset.src;
+        p.loaded = true;
+      }
+    });
+    slides.forEach(function (p, k) {
+      if (!p.live || !p.loaded || k === i) return;
+      setTimeout(function () {  // after the transition, which still shows it
+        if (current === k || !p.loaded) return;
+        p.content.src = "about:blank";
+        p.loaded = false;
+      }, FLY_FAR_MS + 100);
+    });
+  }
+
   function show(i) {
     i = Math.max(0, Math.min(slides.length - 1, i));
     if (i === current) return;
@@ -235,7 +257,7 @@
     pan = 0;
     const s = slides[i];
     s.el.classList.add("current");
-    if (s.kind === "page" && !s.content.getAttribute("src")) s.content.src = s.content.dataset.src;
+    loadPages(i);
     takeKeysBack();
     if (location.hash !== "#" + (i + 1)) history.replaceState(null, "", "#" + (i + 1));
     if (!timerStart && previous >= 0 && i > 0) startTimer();

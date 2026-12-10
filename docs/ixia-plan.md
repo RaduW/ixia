@@ -216,6 +216,15 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   Excalidraw drawings they replace; Mermaid labels take it too. Excalidraw ships it in pieces by alphabet;
   the bundled file (30 KB) joins the Latin ones (Romanian and German letters included, no Greek or Cyrillic).
   It has one weight: bold is thickened by the browser. Code keeps a monospace font.
+- **Live pages:** a resource can be an `http(s)://` address, shown in the slide's iframe from where it is
+  served (nothing copied; the server must run during the talk). A resource can also be a mapping,
+  `{url or file: …, zoom: 1.5}`: the page is laid out on the slide area ÷ zoom and the camera scales it up,
+  so a desktop app's text reads on a shared screen. A copied page loads when the slide before it is shown
+  and stays. A live page loads only while its slide is shown and is unloaded after: a browser opens at most
+  six connections to one server over HTTP/1.1, Vivarium keeps three event streams open, so a second
+  Vivarium page loaded ahead left the next one waiting forever. Ixia can't inject its key bridge into a
+  live page; Vivarium's embed mode (`?study=…&panel=…&embed=1`, its plan step 23) sends the same messages,
+  hides its menu and status bars, shows one panel alone, and saves nothing.
 - **Mermaid 12.4.1** is bundled (MIT, 5.7 MB) and copied only into decks that have diagrams.
 - **The package name:** `ixia` is taken on PyPI, so publishing would need another distribution name (the
   command can stay `ixia`).

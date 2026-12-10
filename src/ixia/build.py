@@ -25,6 +25,9 @@ KINDS = {
     **{suffix: "page" for suffix in (".html", ".htm")},
 }
 
+URL_PREFIXES = ("http://", "https://")
+ZOOM_RANGE = (0.25, 4.0)
+
 _HEADING_REF = re.compile(r"^(#{1,6})?\s*(.+?)\s*$", re.DOTALL)
 
 DEFAULT_FONTS = {
@@ -37,8 +40,10 @@ DEFAULT_FONTS["headings"] = DEFAULT_FONTS["text"]
 @dataclass
 class Resource:
     alias: str
-    path: Path
+    path: Path | None  # None for a live page (url)
     kind: str  # markdown, image, diagram, page
+    url: str | None = None  # a live page, shown from where it is served
+    zoom: float | None = None  # pages only: the page is laid out smaller and shown this much larger
 
 
 @dataclass
@@ -79,17 +84,8 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
         raise BuildError(f"{path}: `resources:` must give each file an alias, e.g. `pre: talk.md`")
     resources: dict[str, Resource] = {}
     for alias, value in raw_resources.items():
-        alias = str(alias)
-        if not isinstance(value, str) or not value.strip():
-            raise BuildError(f"{path}: resource `{alias}` must be a file path")
-        file = config.resolve_path(value.strip(), base)
-        kind = KINDS.get(file.suffix.lower())
-        if kind is None:
-            known = ", ".join(sorted(KINDS))
-            raise BuildError(f"{path}: resource `{alias}`: unknown kind of file {file.name} (known: {known})")
-        if not file.is_file():
-            raise BuildError(f"{path}: resource `{alias}` not found: {file}")
-        resources[alias] = Resource(alias, file, kind)
+        resource = _resource(str(alias), value, base, path)
+        resources[resource.alias] = resource
 
     raw_slides = data.get("slides")
     if not isinstance(raw_slides, list) or not raw_slides:
@@ -111,6 +107,41 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
 
     title = data.get("title")
     return Deck(path, str(title) if title else path.stem, resources, slides, settings)
+
+
+def _resource(alias: str, value: Any, base: Path, path: Path) -> Resource:
+    """`alias: file`, `alias: http://…`, or `alias: {file or url: …, zoom: 1.5}` for a page."""
+    where = f"{path}: resource `{alias}`"
+    zoom = None
+    if isinstance(value, dict):
+        options = dict(value)
+        unknown = set(options) - {"file", "url", "zoom"}
+        if unknown:
+            raise BuildError(f"{where}: unknown keys: {', '.join(sorted(map(str, unknown)))} (allowed: file, url, zoom)")
+        if ("file" in options) == ("url" in options):
+            raise BuildError(f"{where}: give either `file:` or `url:`")
+        value = options.get("file", options.get("url"))
+        if "zoom" in options:
+            zoom = options["zoom"]
+            low, high = ZOOM_RANGE
+            if isinstance(zoom, bool) or not isinstance(zoom, (int, float)) or not low <= zoom <= high:
+                raise BuildError(f"{where}: zoom must be a number from {low} to {high:g}, got {zoom!r}")
+            zoom = float(zoom)
+    if not isinstance(value, str) or not value.strip():
+        raise BuildError(f"{where} must be a file path or an http(s) address")
+    value = value.strip()
+    if value.lower().startswith(URL_PREFIXES):
+        return Resource(alias, None, "page", url=value, zoom=zoom)
+    file = config.resolve_path(value, base)
+    kind = KINDS.get(file.suffix.lower())
+    if kind is None:
+        known = ", ".join(sorted(KINDS))
+        raise BuildError(f"{where}: unknown kind of file {file.name} (known: {known}, or an http(s) address)")
+    if not file.is_file():
+        raise BuildError(f"{where} not found: {file}")
+    if zoom is not None and kind != "page":
+        raise BuildError(f"{where}: zoom is only for pages (.html or an address)")
+    return Resource(alias, file, kind, zoom=zoom)
 
 
 def _font_css(settings: config.Settings, assets: AssetStore) -> str:
@@ -178,7 +209,8 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None) -> Re
 
         if heading is not None:
             if resource.kind != "markdown":
-                raise BuildError(f"{where}: `{alias}` is not a Markdown file, so it has no headings")
+                what = "a live page" if resource.url else "not a Markdown file"
+                raise BuildError(f"{where}: `{alias}` is {what}, so it has no headings")
             match = _HEADING_REF.match(heading)
             if not match:
                 raise BuildError(f"{where}: no heading after `{alias}.`")
@@ -203,7 +235,12 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None) -> Re
             slide |= {"kind": "diagram", "html": f'<pre class="mermaid">{html.escape(code)}</pre>'}
         else:  # page
             mermaid = False
-            slide |= {"kind": "page", "src": assets.add_page(resource.path, alias, warnings)}
+            src = resource.url or assets.add_page(resource.path, alias, warnings)
+            slide |= {"kind": "page", "src": src}
+            if resource.url:
+                slide["live"] = True  # loaded only while shown (see the player)
+            if resource.zoom is not None:
+                slide["zoom"] = resource.zoom
         uses_mermaid = uses_mermaid or mermaid
         slides.append(slide)
 

@@ -1,0 +1,25 @@
+# Vivarium shown live in the slides, one panel each, from the project study "presentation study" (in
+# mock-smarty's studies). See README.md here for what must be running.
+title: Vivarium, live
+
+resources:
+  title:    title.md
+  events:   {url: "http://127.0.0.1:8090/?study=project:presentation%20study&panel=Events&embed=1", zoom: 1.4}
+  story:    {url: "http://127.0.0.1:8090/?study=project:presentation%20study&panel=A%20claim%20is%20created&embed=1", zoom: 1.4}
+  http:     {url: "http://127.0.0.1:8090/?study=project:presentation%20study&panel=Claims&embed=1", zoom: 1.4}
+  kafka:    {url: "http://127.0.0.1:8090/?study=project:presentation%20study&panel=Document%20added&embed=1", zoom: 1.4}
+  query:    {url: "http://127.0.0.1:8090/?study=project:presentation%20study&panel=Newest%20claims&embed=1", zoom: 1.4}
+  bucket:   {url: "http://127.0.0.1:8090/?study=project:presentation%20study&panel=Claim%20documents&embed=1", zoom: 1.4}
+  whole:    "http://127.0.0.1:8090/?study=project:presentation%20study&embed=1"
+
+slides:
+  - title
+  - events   # the live event list
+  - story    # a story: text with steps that run
+  - http     # an HTTP request file
+  - kafka    # a Kafka message file
+  - query    # an SQL query on mock-smarty's database
+  - bucket   # the files in a bucket, queried as a table
+  - whole    # the whole study, at Vivarium's own size
+
+transition: canvas

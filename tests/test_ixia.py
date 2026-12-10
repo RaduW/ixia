@@ -239,6 +239,25 @@ def test_an_empty_font_gives_the_system_font(tmp_path):
     assert "--font-text: system-ui," in index and '--font-headings: "Inter",' in index
 
 
+def test_live_pages_and_zoom(tmp_path):
+    write(tmp_path / "anim.html", "<html><body>hi</body></html>")
+    deck = write(
+        tmp_path / "d.yaml",
+        "resources:\n"
+        "  live: http://127.0.0.1:8090/?study=talks/fifo&embed=1\n"
+        "  big: {url: 'https://example.org/x', zoom: 1.5}\n"
+        "  anim: {file: anim.html, zoom: 2}\n"
+        "slides: [live, big, anim]\n",
+    )
+    out = tmp_path / "out"
+    build(deck, out)
+    live, big, anim = slides_of(out)["slides"]
+    assert live == {"ref": "live", "kind": "page", "src": "http://127.0.0.1:8090/?study=talks/fifo&embed=1", "live": True}
+    assert big == {"ref": "big", "kind": "page", "src": "https://example.org/x", "live": True, "zoom": 1.5}
+    assert anim["src"] == "assets/pages/anim/anim.html" and anim["zoom"] == 2.0 and "live" not in anim
+    assert sorted(p.name for p in (out / "assets/pages").iterdir()) == ["anim"]  # nothing copied for addresses
+
+
 def test_rebuild_replaces_an_earlier_build_but_not_other_folders(deck, tmp_path):
     out = tmp_path / "out"
     build(deck, out)
@@ -279,6 +298,12 @@ def test_user_config_and_deck_override(tmp_path):
         ("resources: {t: t.md}\nslides: [t]\nfonts: {body: Inter}\n", "unknown font role"),
         ("resources: {t: t.md}\nslides: [t]\ntransition: wipe\n", "unknown transition `wipe`"),
         ("resources: {t: t.md, i: i.png}\nslides: [i.## A]\n", "not a Markdown file"),
+        ("resources: {v: 'http://localhost:1/'}\nslides: [v.## A]\n", "is a live page, so it has no headings"),
+        ("resources: {v: {url: 'http://x/', zoom: 9}}\nslides: [v]\n", "zoom must be a number from 0.25 to 4"),
+        ("resources: {v: {url: 'http://x/', zoom: yes}}\nslides: [v]\n", "zoom must be a number"),
+        ("resources: {v: {zoom: 2}}\nslides: [v]\n", "either `file:` or `url:`"),
+        ("resources: {v: {url: 'http://x/', size: 2}}\nslides: [v]\n", "unknown keys: size"),
+        ("resources: {i: {file: i.png, zoom: 2}}\nslides: [i]\n", "zoom is only for pages"),
     ],
 )
 def test_errors(tmp_path, yaml_text, message):
