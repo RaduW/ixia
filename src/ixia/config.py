@@ -14,6 +14,9 @@ FONT_FILE_SUFFIXES = {".woff2": "woff2", ".woff": "woff", ".ttf": "truetype", ".
 SETTING_KEYS = ("fonts", "scale", "vault", "transition")
 TRANSITIONS = ("none", "fade", "canvas")
 
+# Excalidraw's hand-drawn font, bundled with the player: the default for text and headings.
+BUILTIN_FONT = Path(__file__).parent / "player" / "fonts" / "Excalifont-Regular.woff2"
+
 DEFAULT_SCALE_MIN = 2.5  # body text, in % of the screen height
 DEFAULT_SCALE_MAX = 8.0
 
@@ -31,9 +34,14 @@ class Font:
         return FONT_FILE_SUFFIXES[self.file.suffix.lower()]
 
 
+def default_fonts() -> dict[str, Font]:
+    """Excalifont for text and headings; code in the system's monospace font."""
+    return {"text": Font(file=BUILTIN_FONT), "headings": Font(file=BUILTIN_FONT)}
+
+
 @dataclass
 class Settings:
-    fonts: dict[str, Font] = field(default_factory=dict)
+    fonts: dict[str, Font] = field(default_factory=default_fonts)
     scale_min: float = DEFAULT_SCALE_MIN
     scale_max: float = DEFAULT_SCALE_MAX
     vault: Path | None = None

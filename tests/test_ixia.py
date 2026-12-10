@@ -218,6 +218,27 @@ def test_no_mermaid_no_vendor(tmp_path):
     assert "mermaid" not in (tmp_path / "out/index.html").read_text()
 
 
+def test_excalifont_is_the_default_for_text_and_headings(tmp_path):
+    write(tmp_path / "t.md", "## A\n\nText.\n")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\n")
+    build(deck, tmp_path / "out")
+    index = (tmp_path / "out/index.html").read_text()
+    font = tmp_path / "out/assets/fonts/Excalifont-Regular.woff2"
+    assert font.is_file() and font.read_bytes()[:4] == b"wOF2"
+    assert list((tmp_path / "out/assets/fonts").iterdir()) == [font]  # copied once for both roles
+    assert '--font-text: "ixia-text",' in index and '--font-headings: "ixia-headings",' in index
+    assert '--font-code: ui-monospace,' in index
+
+
+def test_an_empty_font_gives_the_system_font(tmp_path):
+    write(tmp_path / "t.md", "## A\n")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\nfonts: {text: null, headings: Inter}\n")
+    build(deck, tmp_path / "out")
+    index = (tmp_path / "out/index.html").read_text()
+    assert "@font-face" not in index and not (tmp_path / "out/assets/fonts").exists()
+    assert "--font-text: system-ui," in index and '--font-headings: "Inter",' in index
+
+
 def test_rebuild_replaces_an_earlier_build_but_not_other_folders(deck, tmp_path):
     out = tmp_path / "out"
     build(deck, out)

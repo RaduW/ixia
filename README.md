@@ -71,6 +71,9 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
   moves a camera from one to the next,
   zooming straight in or out to the next slide's size (never out and back in). With the system's "reduce motion"
   setting, `canvas` becomes `fade`.
+- **Fonts:** by default text and headings are in **Excalifont**, Excalidraw's hand-drawn font (bundled,
+  [OFL 1.1](src/ixia/player/fonts/Excalifont.LICENSE)), and code in the system's monospace font. A role left
+  empty (`text:`) gets the system font.
 - **Settings for every deck** (`fonts`, `scale`, `vault`, `transition`) go in `~/.config/ixia/config.yaml`; the deck file
   overrides them.
 
@@ -103,4 +106,5 @@ uv run pytest
 ```
 
 The player (`src/ixia/player/`) is plain HTML, CSS and JavaScript. Mermaid 12.4.1 is bundled in
-`src/ixia/player/vendor/` (MIT) and copied only into decks that use diagrams.
+`src/ixia/player/vendor/` (MIT) and copied only into decks that use diagrams; Excalifont (OFL 1.1) in
+`src/ixia/player/fonts/`.

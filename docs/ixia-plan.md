@@ -100,7 +100,8 @@ fonts:
 - A **font name** is used as is, with a sensible fallback, so it works only where the font is installed.
 - A **font file** (`.woff2`, `.woff`, `.ttf`, `.otf`), relative to the deck file, is copied into the
   presentation, so the talk looks the same on any machine and without internet.
-- Any role left out uses the default (the system fonts).
+- Any role left out uses the default: Excalifont (Excalidraw's hand-drawn font, bundled) for text and
+  headings, the system's monospace font for code. An empty role (`text:` or `text: null`) gives the system font.
 
 ### Limits of scaling
 
@@ -211,6 +212,10 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   one ÷ the slides seen from slide 2 to the current one. It survives a reload of the tab; `t` restarts it.
 - **The output folder** is emptied and rebuilt on every build, but only if an earlier build made it (it holds
   `.ixia-build`); any other non-empty folder is left alone, with an error.
+- **The default font** is Excalifont, Excalidraw's hand-drawn font (OFL 1.1), so slides look like the
+  Excalidraw drawings they replace; Mermaid labels take it too. Excalidraw ships it in pieces by alphabet;
+  the bundled file (30 KB) joins the Latin ones (Romanian and German letters included, no Greek or Cyrillic).
+  It has one weight: bold is thickened by the browser. Code keeps a monospace font.
 - **Mermaid 12.4.1** is bundled (MIT, 5.7 MB) and copied only into decks that have diagrams.
 - **The package name:** `ixia` is taken on PyPI, so publishing would need another distribution name (the
   command can stay `ixia`).
