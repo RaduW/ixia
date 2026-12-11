@@ -15,10 +15,12 @@ talk carries a message. "iris" is used by too many projects so a relative of the
 ```sh
 uv run ixia build talk.yaml            # writes talk-slides/ next to the deck
 uv run ixia build talk.yaml -o out/    # or a folder of your choice
+uv run ixia serve talk.yaml            # build, then show it from a local server (terminal slides need this)
 ```
 
 Open `index.html` in the presentation folder: straight from disk, or served (`python -m http.server`). It
-needs no internet.
+needs no internet. A deck with **terminal slides** is shown with `ixia serve` instead: it builds the deck, serves
+it on http://127.0.0.1:7700/ (`--port`), opens the browser (`--no-open`: not) and connects the terminals.
 
 ## The deck file
 
@@ -34,6 +36,7 @@ resources:                     # an alias for each file
   ani:  my-animation.html
   live: http://127.0.0.1:8090/ # a page shown live from where it is served
   big:  {url: http://127.0.0.1:8090/, zoom: 1.5}  # a page with a zoom (also {file: x.html, zoom: …})
+  shell: {terminal: review}    # a herdr-core terminal, live, by name or id (zoom works too); see "Terminal slides"
 
 slides:                        # one resource per slide, in order
   - pre.## Introduction        # a section: the heading and what's under it
@@ -44,7 +47,7 @@ slides:                        # one resource per slide, in order
   - dia1                       # a diagram
   - ani                        # an embedded page
 
-fonts:                         # optional; by role: text, headings, code
+fonts:                         # optional; by role: text, headings, code, terminal
   text: Inter                  # a font name, used if installed
   headings: fonts/Serif.woff2  # or a font file (.woff2, .woff, .ttf, .otf), bundled
 
@@ -111,12 +114,90 @@ beside the page gives the keys back. **`zoom`** lays a page out that much smalle
 (0.25–4), for an app whose text is too small on a shared screen. `examples/vivarium/` shows Vivarium live:
 `?study=<name>&panel=<title>&embed=1` shows one panel of a saved study alone, without Vivarium's menus.
 
+## Terminal slides
+
+A terminal slide shows a terminal of herdr-core (the terminals behind Herdr) live, and you can type into it:
+the same shell, history and running programs as in Herdr. The deck doesn't start a shell; it attaches to one
+that already exists, so you can open it and prepare it before the talk.
+
+### 1. Make a named terminal and show it in Herdr
+
+```sh
+hc run --bg --no-parent --name demo zsh       # prints its address, e.g. "t2h started"
+herdr-app do terminal.keep --terminal t2h     # gives it its own tab in Herdr's window
+```
+
+- `--name demo` is the name the deck uses. Names are 1–32 of `a-z 0-9 - _`, unique among live terminals.
+- `--no-parent`: otherwise the terminal is a helper of the shell you typed this in and ends when that shell
+  ends (`hc get demo` shows `"die_with_parent": true`).
+- `herdr-app` needs the **address** (`t2h`), not the name: Herdr's window doesn't know herdr-core's names
+  (`herdr-app do terminal.keep --terminal demo` says `no running terminal "demo"`). `hc get demo` shows the
+  address.
+- Without Herdr's window, `hc attach demo` in any terminal shows it too (ctrl+\ detaches).
+- **A tab's name is not the terminal's name.** Renaming the tab in Herdr changes only its label; the deck
+  still needs `demo` (or the address). Naming the tab `demo` as well is just easier to spot.
+- **Any terminal will do:** a pane you already have can be used by its address: `echo $HC_TERMINAL_ID` in it,
+  or `hc ls`. An address lasts only as long as that shell, so for a talk a name is safer. A terminal can't be
+  renamed: a name is given when it starts.
+
+### 2. Put it on a slide
+
+The terminal is a resource, like a Markdown file or a page, and is used in `slides:` by its alias:
+
+```yaml
+title: My talk
+
+resources:
+  talk:  talk.md
+  shell: {terminal: demo}             # by name, or an address: {terminal: t2h}
+  big:   {terminal: demo, zoom: 1.3}  # the same terminal with larger text
+
+slides:
+  - talk.## Intro
+  - shell                             # the terminal fills the slide
+  - talk.## Meanwhile
+  - big                               # again, as it is now; it kept running in between
+```
+
+- A terminal slide is the whole slide: it can't be mixed with Markdown on the same slide, and `shell.## X`
+  is an error (a terminal has no headings).
+- The same terminal can be on any number of slides, with or without a different `zoom` (0.25–4; above 1 gives
+  fewer, larger columns).
+- `examples/terminal/` is a working deck that uses `demo`.
+
+### 3. Start the presentation
+
+```sh
+uv run ixia serve talk.yaml            # builds, serves on http://127.0.0.1:7700/ and opens the browser
+uv run ixia serve talk.yaml --port 7701 --no-open
+```
+
+Ctrl+C stops it. `ixia build` alone works too, but opened from disk a terminal slide only says it needs
+`ixia serve`: a page from disk can't reach a terminal.
+
+### During the talk
+
+- **Keys:** a click in the terminal gives it every key, Esc and the arrows included (a shell, an editor, an
+  agent need them); the corner then says so. A click beside it gives the keys back to the slides.
+  PageDown / PageUp always change slides, even from inside the terminal (a clicker).
+- **Attach and detach:** when its slide is shown, `ixia serve` runs `hc attach demo` and passes the keys and
+  the screen through a WebSocket, with the last 500 lines of history. Leaving the slide detaches; the terminal
+  goes on running.
+- **Size:** while it is shown, the terminal takes the slide's size, as any attached view does, so its tab in
+  Herdr follows until you move on.
+- **Font:** the deck's code font, or the `terminal` font role. Icons in prompts come from a Nerd Font if one is
+  installed (Symbols Nerd Font, MesloLGS NF, …).
+- **A terminal that doesn't exist** shows `no terminal "demo"` on its slide; start it and show the slide again.
+- The server listens on 127.0.0.1 only and has no login: a terminal slide types into a real shell.
+
 ## Development
 
 ```sh
 uv run pytest
 ```
 
-The player (`src/ixia/player/`) is plain HTML, CSS and JavaScript. Mermaid 12.4.1 is bundled in
+The player (`src/ixia/player/`) is plain HTML, CSS and JavaScript; `ixia serve` (`src/ixia/serve.py`) is a small
+asyncio server (`websockets`) for files and terminals. xterm.js 6.0.0 and its fit add-on (MIT) are bundled in
+`src/ixia/player/vendor/` and copied only into decks with terminal slides. Mermaid 12.4.1 is bundled in
 `src/ixia/player/vendor/` (MIT) and copied only into decks that use diagrams; Excalifont (OFL 1.1) in
 `src/ixia/player/fonts/`.

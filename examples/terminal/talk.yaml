@@ -1,0 +1,17 @@
+# A live terminal in the slides. First start a terminal named "demo" and give it a tab in Herdr:
+#   hc run --bg --no-parent --name demo zsh        # prints its address, e.g. t2h
+#   herdr-app do terminal.keep --terminal t2h      # the address, not the name
+# then show the deck:  uv run ixia serve examples/terminal/talk.yaml   (README: "Terminal slides")
+title: A terminal, live
+
+resources:
+  talk:  talk.md
+  shell: {terminal: demo, zoom: 1.2}
+
+slides:
+  - talk.## A terminal, live
+  - shell                # click in it to type; click beside it to get the keys back
+  - talk.## Meanwhile
+  - shell                # the same terminal, as it is now
+
+transition: canvas

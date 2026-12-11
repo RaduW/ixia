@@ -9,7 +9,7 @@ from typing import Any
 
 from ixia import BuildError
 
-FONT_ROLES = ("text", "headings", "code")
+FONT_ROLES = ("text", "headings", "code", "terminal")
 FONT_FILE_SUFFIXES = {".woff2": "woff2", ".woff": "woff", ".ttf": "truetype", ".otf": "opentype"}
 SETTING_KEYS = ("fonts", "scale", "vault", "transition")
 TRANSITIONS = ("none", "fade", "canvas")

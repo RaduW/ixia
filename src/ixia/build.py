@@ -16,6 +16,7 @@ from ixia.assets import AssetStore, ImageFinder, svg_size
 from ixia.markdown import IMAGE_SUFFIXES, code_css, find_section, make_parser, render, strip_front_matter
 
 MARKER = ".ixia-build"
+TERMINAL_VENDOR = ("xterm.js", "xterm.css", "addon-fit.js", "xterm.LICENSE")
 DECK_KEYS = ("title", "resources", "slides", *config.SETTING_KEYS)
 
 KINDS = {
@@ -35,15 +36,23 @@ DEFAULT_FONTS = {
     "code": 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
 }
 DEFAULT_FONTS["headings"] = DEFAULT_FONTS["text"]
+# Prompts and tools draw icons from Nerd Fonts: if one of these is installed, a terminal slide takes the
+# icons its own font lacks from it (the browser falls back glyph by glyph).
+NERD_FONTS = (
+    '"Symbols Nerd Font Mono", "Symbols Nerd Font", "MesloLGLDZ Nerd Font Mono", "MesloLGS Nerd Font Mono", '
+    '"MesloLGS NF", "JetBrainsMono Nerd Font Mono", "Hack Nerd Font Mono", "FiraCode Nerd Font Mono"'
+)
+DEFAULT_FONTS["terminal"] = DEFAULT_FONTS["code"].removesuffix(", monospace") + ", " + NERD_FONTS + ", monospace"
 
 
 @dataclass
 class Resource:
     alias: str
-    path: Path | None  # None for a live page (url)
-    kind: str  # markdown, image, diagram, page
+    path: Path | None  # None for a live page (url) and a terminal
+    kind: str  # markdown, image, diagram, page, terminal
     url: str | None = None  # a live page, shown from where it is served
-    zoom: float | None = None  # pages only: the page is laid out smaller and shown this much larger
+    zoom: float | None = None  # pages and terminals: laid out smaller and shown this much larger
+    terminal: str | None = None  # a terminal of herdr-core, by name or id, reached through `ixia serve`
 
 
 @dataclass
@@ -110,16 +119,19 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
 
 
 def _resource(alias: str, value: Any, base: Path, path: Path) -> Resource:
-    """`alias: file`, `alias: http://…`, or `alias: {file or url: …, zoom: 1.5}` for a page."""
+    """`alias: file`, `alias: http://…`, `alias: {file or url: …, zoom: 1.5}` for a page, or
+    `alias: {terminal: name, zoom: …}` for a terminal."""
     where = f"{path}: resource `{alias}`"
     zoom = None
     if isinstance(value, dict):
         options = dict(value)
-        unknown = set(options) - {"file", "url", "zoom"}
+        unknown = set(options) - {"file", "url", "terminal", "zoom"}
         if unknown:
-            raise BuildError(f"{where}: unknown keys: {', '.join(sorted(map(str, unknown)))} (allowed: file, url, zoom)")
-        if ("file" in options) == ("url" in options):
-            raise BuildError(f"{where}: give either `file:` or `url:`")
+            raise BuildError(
+                f"{where}: unknown keys: {', '.join(sorted(map(str, unknown)))} (allowed: file, url, terminal, zoom)"
+            )
+        if sum(key in options for key in ("file", "url", "terminal")) != 1:
+            raise BuildError(f"{where}: give one of `file:`, `url:` or `terminal:`")
         value = options.get("file", options.get("url"))
         if "zoom" in options:
             zoom = options["zoom"]
@@ -127,6 +139,11 @@ def _resource(alias: str, value: Any, base: Path, path: Path) -> Resource:
             if isinstance(zoom, bool) or not isinstance(zoom, (int, float)) or not low <= zoom <= high:
                 raise BuildError(f"{where}: zoom must be a number from {low} to {high:g}, got {zoom!r}")
             zoom = float(zoom)
+        if "terminal" in options:
+            name = options["terminal"]
+            if isinstance(name, bool) or not isinstance(name, (str, int)) or not str(name).strip():
+                raise BuildError(f"{where}: `terminal:` must name a terminal (e.g. `review` or `t7`)")
+            return Resource(alias, None, "terminal", zoom=zoom, terminal=str(name).strip())
     if not isinstance(value, str) or not value.strip():
         raise BuildError(f"{where} must be a file path or an http(s) address")
     value = value.strip()
@@ -144,20 +161,26 @@ def _resource(alias: str, value: Any, base: Path, path: Path) -> Resource:
     return Resource(alias, file, kind, zoom=zoom)
 
 
+def _family(name: str | None) -> str:
+    return (name or "").replace("\\", "").replace('"', "")
+
+
 def _font_css(settings: config.Settings, assets: AssetStore) -> str:
     lines = []
     variables = []
     for role in config.FONT_ROLES:
         font = settings.fonts.get(role)
         stack = DEFAULT_FONTS[role]
+        if role == "terminal" and (code := settings.fonts.get("code")) is not None:
+            # a terminal follows the code font unless it has its own
+            stack = (f'"ixia-code", {stack}' if code.file else f'"{_family(code.name)}", {stack}')
         if font is not None and font.file is not None:
             family = f"ixia-{role}"
             src = assets.add(font.file, "fonts")
             lines.append(f'@font-face {{ font-family: "{family}"; src: url("{src}") format("{font.format}"); }}')
             stack = f'"{family}", {stack}'
         elif font is not None and font.name:
-            name = font.name.replace("\\", "").replace('"', "")
-            stack = f'"{name}", {stack}'
+            stack = f'"{_family(font.name)}", {stack}'
         variables.append(f"  --font-{role}: {stack};")
     return "\n".join([*lines, ":root {", *variables, "}"])
 
@@ -175,7 +198,8 @@ def _prepare_out_dir(out_dir: Path) -> None:
     (out_dir / MARKER).write_text(f"Made by ixia {__version__}; rebuilt (emptied) on every build.\n", encoding="utf-8")
 
 
-def build(deck_path: Path, out_dir: Path, user_config: Path | None = None) -> Result:
+def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, served: bool = False) -> Result:
+    """`served`: the presentation will be shown by `ixia serve` (terminal slides then work)."""
     deck = load_deck(deck_path, user_config)
     if out_dir.resolve() == deck_path.parent.resolve() or out_dir.resolve() in deck_path.resolve().parents:
         raise BuildError(f"the output folder must not hold the deck file: {out_dir}")
@@ -187,6 +211,7 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None) -> Re
     images = ImageFinder(assets, deck.settings.vault, warnings)
     md = make_parser()
     uses_mermaid = False
+    uses_terminals = False
     texts: dict[Path, str] = {}
 
     def markdown_text(resource: Resource) -> str:
@@ -209,7 +234,7 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None) -> Re
 
         if heading is not None:
             if resource.kind != "markdown":
-                what = "a live page" if resource.url else "not a Markdown file"
+                what = "a live page" if resource.url else "a terminal" if resource.terminal else "not a Markdown file"
                 raise BuildError(f"{where}: `{alias}` is {what}, so it has no headings")
             match = _HEADING_REF.match(heading)
             if not match:
@@ -233,6 +258,12 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None) -> Re
             mermaid = True
             code = resource.path.read_text(encoding="utf-8")
             slide |= {"kind": "diagram", "html": f'<pre class="mermaid">{html.escape(code)}</pre>'}
+        elif resource.kind == "terminal":
+            mermaid = False
+            uses_terminals = True
+            slide |= {"kind": "terminal", "terminal": resource.terminal}
+            if resource.zoom is not None:
+                slide["zoom"] = resource.zoom
         else:  # page
             mermaid = False
             src = resource.url or assets.add_page(resource.path, alias, warnings)
@@ -262,11 +293,23 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None) -> Re
         for name in ("mermaid.min.js", "mermaid.LICENSE"):
             (out_dir / "vendor" / name).write_bytes((player / "vendor" / name).read_bytes())
         mermaid_script = '<script src="vendor/mermaid.min.js"></script>'
+    terminal_scripts = ""
+    if uses_terminals:
+        (out_dir / "vendor").mkdir(exist_ok=True)
+        for name in TERMINAL_VENDOR:
+            (out_dir / "vendor" / name).write_bytes((player / "vendor" / name).read_bytes())
+        terminal_scripts = (
+            '<link rel="stylesheet" href="vendor/xterm.css">\n'
+            '<script src="vendor/xterm.js"></script>\n<script src="vendor/addon-fit.js"></script>'
+        )
+        if not served:
+            warnings.append("terminal slides connect only when the deck is shown with `ixia serve`")
     page = (player / "index.html").read_text(encoding="utf-8")
     page = (
         page.replace("{{TITLE}}", html.escape(deck.title))
         .replace("{{FONTS}}", _font_css(deck.settings, assets) + "\n" + code_css())
         .replace("{{MERMAID}}", mermaid_script)
+        .replace("{{TERMINAL}}", terminal_scripts)
     )
     (out_dir / "index.html").write_text(page, encoding="utf-8")
     return result

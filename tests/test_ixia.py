@@ -258,6 +258,44 @@ def test_live_pages_and_zoom(tmp_path):
     assert sorted(p.name for p in (out / "assets/pages").iterdir()) == ["anim"]  # nothing copied for addresses
 
 
+def test_terminal_slides(tmp_path):
+    deck = write(
+        tmp_path / "d.yaml",
+        "resources:\n  shell: {terminal: review}\n  big: {terminal: t7, zoom: 1.3}\nslides: [shell, big, shell]\n",
+    )
+    out = tmp_path / "out"
+    result = build(deck, out)
+    shell, big, again = slides_of(out)["slides"]
+    assert shell == {"ref": "shell", "kind": "terminal", "terminal": "review"} == {**again}
+    assert big == {"ref": "big", "kind": "terminal", "terminal": "t7", "zoom": 1.3}
+    for name in ("xterm.js", "xterm.css", "addon-fit.js", "xterm.LICENSE"):
+        assert (out / "vendor" / name).is_file()
+    index = (out / "index.html").read_text()
+    assert '<script src="vendor/xterm.js"></script>' in index and "vendor/xterm.css" in index
+    assert any("ixia serve" in w for w in result.warnings)
+    assert not any("ixia serve" in w for w in build(deck, out, served=True).warnings)
+
+
+def test_terminal_font_follows_code_then_nerd_fonts(tmp_path):
+    write(tmp_path / "t.md", "## A\n")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t]\nfonts: {code: JetBrains Mono}\n")
+    build(deck, tmp_path / "out")
+    index = (tmp_path / "out/index.html").read_text()
+    terminal = re.search(r"--font-terminal: (.*);", index).group(1)
+    assert terminal.startswith('"JetBrains Mono", ui-monospace,')
+    assert '"Symbols Nerd Font Mono"' in terminal and terminal.endswith(", monospace")
+    deck = write(tmp_path / "e.yaml", "resources: {t: t.md}\nslides: [t]\nfonts: {terminal: MesloLGLDZ Nerd Font Mono}\n")
+    build(deck, tmp_path / "out2")
+    terminal = re.search(r"--font-terminal: (.*);", (tmp_path / "out2/index.html").read_text()).group(1)
+    assert terminal.startswith('"MesloLGLDZ Nerd Font Mono", ui-monospace,')
+
+
+def test_no_terminal_no_xterm(deck, tmp_path):
+    build(deck, tmp_path / "out")
+    assert not (tmp_path / "out/vendor/xterm.js").exists()
+    assert "xterm" not in (tmp_path / "out/index.html").read_text()
+
+
 def test_rebuild_replaces_an_earlier_build_but_not_other_folders(deck, tmp_path):
     out = tmp_path / "out"
     build(deck, out)
@@ -301,9 +339,12 @@ def test_user_config_and_deck_override(tmp_path):
         ("resources: {v: 'http://localhost:1/'}\nslides: [v.## A]\n", "is a live page, so it has no headings"),
         ("resources: {v: {url: 'http://x/', zoom: 9}}\nslides: [v]\n", "zoom must be a number from 0.25 to 4"),
         ("resources: {v: {url: 'http://x/', zoom: yes}}\nslides: [v]\n", "zoom must be a number"),
-        ("resources: {v: {zoom: 2}}\nslides: [v]\n", "either `file:` or `url:`"),
+        ("resources: {v: {zoom: 2}}\nslides: [v]\n", "one of `file:`, `url:` or `terminal:`"),
         ("resources: {v: {url: 'http://x/', size: 2}}\nslides: [v]\n", "unknown keys: size"),
         ("resources: {i: {file: i.png, zoom: 2}}\nslides: [i]\n", "zoom is only for pages"),
+        ("resources: {s: {terminal: review, url: 'http://x/'}}\nslides: [s]\n", "one of `file:`, `url:` or `terminal:`"),
+        ("resources: {s: {terminal: ''}}\nslides: [s]\n", "must name a terminal"),
+        ("resources: {s: {terminal: review}}\nslides: [s.## A]\n", "is a terminal, so it has no headings"),
     ],
 )
 def test_errors(tmp_path, yaml_text, message):

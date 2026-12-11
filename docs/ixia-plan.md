@@ -225,6 +225,19 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   Vivarium page loaded ahead left the next one waiting forever. Ixia can't inject its key bridge into a
   live page; Vivarium's embed mode (`?study=…&panel=…&embed=1`, its plan step 23) sends the same messages,
   hides its menu and status bars, shows one panel alone, and saves nothing.
+- **Terminal slides and `ixia serve`** (branch `server-with-terminal`; `pure-html` keeps the version without
+  a server): `{terminal: name}` shows a herdr-core terminal, live and typeable. A page from disk can't reach
+  a terminal, so `ixia serve` builds the deck and serves it (asyncio, `websockets`, 127.0.0.1 only); per shown
+  terminal slide the page opens `ws://…/terminal/<name>` and the server runs `hc attach --history 500 <name>`
+  in a pseudo-terminal of the slide's size (first message `{"resize": [cols, rows]}`, then `{"input": …}`;
+  output as binary frames; `{"error"}` / `{"exit"}`). Leaving the slide closes the WebSocket: the server
+  sends ctrl+\ (detach), then SIGTERM, SIGKILL. xterm.js draws it (DOM renderer, so the camera's scaling stays
+  sharp), with the `terminal` font role (default: the code font, then common Nerd Fonts for prompt icons).
+  Keys: a click in it gives it every key, Esc included; a click beside it takes them back; PageDown/PageUp
+  always change slides. Two traps found on the way: keys typed before `hc attach` has drawn are discarded
+  by it (the server holds them until its first output), and focus in/out reports made it query the
+  terminal again, swallowing the next key (the page doesn't pass them on). Opened from disk, the slide
+  says it needs `ixia serve`.
 - **Mermaid 12.4.1** is bundled (MIT, 5.7 MB) and copied only into decks that have diagrams.
 - **The package name:** `ixia` is taken on PyPI, so publishing would need another distribution name (the
   command can stay `ixia`).
