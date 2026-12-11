@@ -85,7 +85,7 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
 |---|---|
 | → Space PageDown `n`, click | next slide |
 | ← Backspace PageUp `p`, click on the left fifth | previous slide |
-| ↓ ↑ | scroll a slide that doesn't fit, then next / previous |
+| ↓ ↑ | scroll a slide that doesn't fit (they don't change slides) |
 | Home End | first / last slide |
 | a number, then Enter | jump to that slide |
 | `f` | full screen |

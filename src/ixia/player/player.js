@@ -319,15 +319,10 @@
     }, settle);
   }
 
-  function scrollOrStep(direction) {
-    if (overflowing()) {
-      const limit = direction > 0 ? maxPan(slides[current]) : 0;
-      if (Math.abs(pan - limit) > 0.5) {
-        panTo(pan + direction * 0.4 * avail().h / fitScale(slides[current]), true);
-        return;
-      }
-    }
-    show(current + direction);
+  // ↓ ↑ only scroll a slide that doesn't fit; they never change slides (→ ← n p do).
+  function scroll(direction) {
+    if (!overflowing()) return;
+    panTo(pan + direction * 0.4 * avail().h / fitScale(slides[current]), true);
   }
 
   deck.addEventListener("wheel", function (e) {
@@ -395,9 +390,9 @@
     } else if (key === "ArrowLeft" || key === "PageUp" || key === "Backspace" || key === "p") {
       show(current - 1);
     } else if (key === "ArrowDown") {
-      scrollOrStep(1);
+      scroll(1);
     } else if (key === "ArrowUp") {
-      scrollOrStep(-1);
+      scroll(-1);
     } else if (key === "Home") {
       show(0);
     } else if (key === "End") {

@@ -195,8 +195,8 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   then. Scaling earlier makes Mermaid measure flowchart labels wrong.
 - **Slide references in YAML:** `- pre.## Lifecycle: the end` is read by YAML as a mapping; Ixia turns it
   back into the text, so headings with `: ` need no quotes.
-- **Keys:** → Space PageDown `n` next; ← Backspace PageUp `p` previous; ↓ ↑ scroll a slide that doesn't fit,
-  then move on; Home, End; a number and Enter jumps; `f` full screen. A click moves on; a click on the left
+- **Keys:** → Space PageDown `n` next; ← Backspace PageUp `p` previous; ↓ ↑ only scroll a slide that doesn't fit
+  (they never change slides); Home, End; a number and Enter jumps; `f` full screen. A click moves on; a click on the left
   fifth goes back. The slide number is kept in the address (`#5`).
 - **Transitions** (`transition:` in the deck or the user config): `none`, `fade` (250 ms crossfade, the
   default) and `canvas`. The player is built on the canvas in every mode: the slides lie side by side at
