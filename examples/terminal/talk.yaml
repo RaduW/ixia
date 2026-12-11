@@ -1,5 +1,7 @@
-# A live terminal in the slides: start one first (`hc run --bg --name demo zsh`, or any terminal of Herdr:
-# `hc ls`), then show the deck with `uv run ixia serve examples/terminal/talk.yaml`.
+# A live terminal in the slides. First start a terminal named "demo" and give it a tab in Herdr:
+#   hc run --bg --no-parent --name demo zsh        # prints its address, e.g. t2h
+#   herdr-app do terminal.keep --terminal t2h      # the address, not the name
+# then show the deck:  uv run ixia serve examples/terminal/talk.yaml   (README: "Terminal slides")
 title: A terminal, live
 
 resources:
