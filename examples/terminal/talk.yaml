@@ -7,11 +7,16 @@ title: A terminal, live
 resources:
   talk:  talk.md
   shell: {terminal: demo, zoom: 1.2}
+  shell2: {terminal: demo, zoom: 1.4}
+  shell3: {terminal: demo, zoom: 1.6}
 
 slides:
+  - talk.## Start
   - talk.## A terminal, live
   - shell                # click in it to type; click beside it to get the keys back
   - talk.## Meanwhile
   - shell                # the same terminal, as it is now
-
+  - shell2
+  - shell3
+  - talk.# The end
 transition: canvas
