@@ -47,6 +47,9 @@
       content = el("iframe");
       content.dataset.src = spec.src;  // loaded when the slide is first shown
       content.title = spec.ref;
+    } else if (spec.kind === "terminal") {
+      content = el("div", "term-box");  // not "terminal": xterm.js uses that class itself
+      content.dataset.terminal = spec.terminal;
     } else {
       content = el("div", "content");
       if (spec.kind === "image") {
@@ -64,7 +67,10 @@
     }
     slide.appendChild(content);
     deck.appendChild(slide);
-    slides.push({ el: slide, content: content, kind: spec.kind, live: !!spec.live, zoom: spec.zoom || 1, x: 0, y: 0, w: 1, h: 1 });
+    slides.push({
+      el: slide, content: content, kind: spec.kind, live: !!spec.live, terminal: spec.terminal,
+      zoom: spec.zoom || 1, x: 0, y: 0, w: 1, h: 1,
+    });
   });
 
   // ---- The canvas and the camera ----
@@ -82,11 +88,12 @@
     const a = avail();
     let x = 0, previousPage = 0;
     slides.forEach(function (s, i) {
-      if (s.kind === "page") {
-        // A page has no size of its own: it gets the screen's, so it is shown unscaled; with a zoom it is
-        // laid out that much smaller and so shown that much larger.
+      if (s.kind === "page" || s.kind === "terminal") {
+        // A page or terminal has no size of its own: it gets the screen's, so it is shown unscaled; with a
+        // zoom it is laid out that much smaller and so shown that much larger.
         s.content.style.width = a.w / s.zoom + "px";
         s.content.style.height = a.h / s.zoom + "px";
+        if (s.session) s.session.fit();
       }
       s.w = s.content.offsetWidth || 1;
       s.h = s.content.offsetHeight || 1;
@@ -210,10 +217,11 @@
   function updateChrome() {
     if (current < 0) return;
     document.body.classList.toggle("overflows", overflowing() && pan < maxPan(slides[current]) - 0.5);
-    const inPage = pageHasKeys();
-    counter.classList.toggle("typing", typed !== "" || inPage);
+    const inPage = pageHasKeys(), inTerminal = terminalHasKeys();
+    counter.classList.toggle("typing", typed !== "" || inPage || inTerminal);
     counter.textContent = typed !== "" ? "go to " + typed
       : inPage ? "the page has the keys · Esc: back to the slides"
+      : inTerminal ? "the terminal has the keys · click beside it: back to the slides"
       : (current + 1) + " / " + slides.length;
   }
 
@@ -222,8 +230,14 @@
     return document.activeElement !== null && document.activeElement.tagName === "IFRAME";
   }
 
+  // After a click in a terminal, every key goes to it (Esc too: a shell, an editor or an agent needs it).
+  function terminalHasKeys() {
+    const a = document.activeElement;
+    return a !== null && a.closest !== undefined && a.closest(".slide.terminal") !== null;
+  }
+
   function takeKeysBack() {
-    if (pageHasKeys()) document.activeElement.blur();
+    if (pageHasKeys() || terminalHasKeys()) document.activeElement.blur();
     window.focus();
   }
 
@@ -246,6 +260,94 @@
         p.loaded = false;
       }, FLY_FAR_MS + 100);
     });
+    // A terminal is attached while its slide is shown, like a live page.
+    if (slides[i].kind === "terminal" && !slides[i].session) slides[i].session = connectTerminal(slides[i]);
+    slides.forEach(function (p, k) {
+      if (!p.session || k === i) return;
+      setTimeout(function () {
+        if (current === k || !p.session) return;
+        p.session.close();
+        p.session = null;
+      }, FLY_FAR_MS + 100);
+    });
+  }
+
+  // ---- Terminals ----
+  // A terminal slide shows a terminal of herdr-core, drawn by xterm.js: `ixia serve` runs `hc attach <name>`
+  // for it and passes the bytes over a WebSocket (see serve.py). Opened from disk, the slide says so.
+
+  const TERMINAL_THEME = {
+    background: "#1d1f23", foreground: "#e6e6e6", cursor: "#e6e6e6", cursorAccent: "#1d1f23",
+    selectionBackground: "#4a5568",
+  };
+
+  function terminalNote(s, text) {
+    s.content.textContent = "";
+    s.content.appendChild(el("p", "terminal-note")).textContent = text;
+  }
+
+  function connectTerminal(s) {
+    const name = s.terminal;
+    if (location.protocol !== "http:" && location.protocol !== "https:") {
+      terminalNote(s, "The terminal “" + name + "” appears here when the deck is shown with `ixia serve`.");
+      return null;
+    }
+    if (!window.Terminal || !window.FitAddon) {
+      terminalNote(s, "xterm.js is missing from this presentation: build it again.");
+      return null;
+    }
+    s.content.textContent = "";
+    const font = getComputedStyle(document.documentElement).getPropertyValue("--font-terminal").trim();
+    const term = new window.Terminal({
+      fontFamily: font || "monospace", fontSize: 15, lineHeight: 1.1, cursorBlink: true,
+      scrollback: 5000, theme: TERMINAL_THEME, allowProposedApi: false,
+    });
+    const fit = new window.FitAddon.FitAddon();
+    term.loadAddon(fit);
+    // PageDown and PageUp change slides even from inside the terminal (a presenter's clicker).
+    term.attachCustomKeyEventHandler(function (e) { return e.key !== "PageDown" && e.key !== "PageUp"; });
+    const screen = s.content.appendChild(el("div", "terminal-screen"));  // fitted to: no padding of its own
+    term.open(screen);
+    try { fit.fit(); } catch (err) { /* not laid out yet: fitted on the next layout */ }
+
+    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host +
+      "/terminal/" + encodeURIComponent(name));
+    ws.binaryType = "arraybuffer";
+    let closed = false;
+    const send = function (message) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message)); };
+    ws.onopen = function () { send({ resize: [term.cols, term.rows] }); };
+    ws.onmessage = function (e) {
+      if (typeof e.data !== "string") { term.write(new Uint8Array(e.data)); return; }
+      const message = JSON.parse(e.data);
+      if (message.error) {
+        closed = true;  // the server ends the connection after an error: nothing more to say
+        term.write("\r\n\x1b[31m" + message.error + "\x1b[0m\r\n");
+      }
+      else if ("exit" in message) term.write("\r\n\x1b[2m[detached from " + name + "; show the slide again to reattach]\x1b[0m\r\n");
+    };
+    ws.onclose = function () {
+      if (!closed) term.write("\r\n\x1b[2m[the connection to ixia serve ended]\x1b[0m\r\n");
+    };
+    // Focus in/out reports (ESC [ I, ESC [ O) are not passed on: on focus `hc attach` asks the terminal
+    // about itself again, and a key typed while those answers come back was lost.
+    term.onData(function (data) {
+      if (data === "\x1b[I" || data === "\x1b[O") return;
+      send({ input: data });
+    });
+    term.onResize(function (size) { send({ resize: [size.cols, size.rows] }); });
+    term.textarea && term.textarea.addEventListener("focus", function () { setTimeout(updateChrome, 0); });
+    term.textarea && term.textarea.addEventListener("blur", function () { setTimeout(updateChrome, 0); });
+
+    return {
+      fit: function () { try { fit.fit(); } catch (err) { /* hidden */ } },
+      focus: function () { term.focus(); },
+      close: function () {
+        closed = true;
+        ws.close();
+        term.dispose();
+        s.content.textContent = "";
+      },
+    };
   }
 
   function show(i) {
@@ -377,6 +479,14 @@
   }
 
   document.addEventListener("keydown", function (e) {
+    if (terminalHasKeys()) {  // everything else is the terminal's (xterm.js has it already)
+      if (e.key === "PageDown" || e.key === "PageUp") {
+        takeKeysBack();
+        show(current + (e.key === "PageDown" ? 1 : -1));
+        e.preventDefault();
+      }
+      return;
+    }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key;
     if (/^[0-9]$/.test(key)) {
@@ -420,6 +530,15 @@
     if (String(window.getSelection())) return;  // selecting text
     if (slides[current].kind === "page") {  // a click beside a page only takes the keys back
       takeKeysBack();
+      updateChrome();
+      return;
+    }
+    if (slides[current].kind === "terminal") {  // a click in the terminal gives it the keys; beside it, back
+      if (e.target.closest(".slide.terminal")) {
+        if (slides[current].session) slides[current].session.focus();
+      } else {
+        takeKeysBack();
+      }
       updateChrome();
       return;
     }

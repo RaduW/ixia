@@ -1,0 +1,15 @@
+# A live terminal in the slides: start one first (`hc run --bg --name demo zsh`, or any terminal of Herdr:
+# `hc ls`), then show the deck with `uv run ixia serve examples/terminal/talk.yaml`.
+title: A terminal, live
+
+resources:
+  talk:  talk.md
+  shell: {terminal: demo, zoom: 1.2}
+
+slides:
+  - talk.## A terminal, live
+  - shell                # click in it to type; click beside it to get the keys back
+  - talk.## Meanwhile
+  - shell                # the same terminal, as it is now
+
+transition: canvas
