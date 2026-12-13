@@ -11,7 +11,18 @@ resources:
   flower: ixia.svg
   shell: {terminal: demo}
 
+styles:                         # CSS for a region's box, by name
+  card: "background: #eef3ff; border-radius: 16px; padding: 0.8em 1em"
+  warm: "background: #fff1e6; border-radius: 16px; padding: 0.8em 1em"
+
 layouts:
+  cards:                        # a title over two cards
+    areas: |
+      title title
+      left  right
+    rows: auto 1fr
+    center: [title]
+    style: {left: card, right: card}
   title-sides:                  # a title over two columns
     areas: |
       title title
@@ -80,6 +91,14 @@ slides:
         - Smaller, for details
         - Fitted together with the left side
       zoom: 0.8
+  - layout: cards               # both columns on cards, from the layout's style
+    title: {text: "## Cards"}
+    left:  talk.@pros
+    right: talk.@cons
+  - layout: cards               # the same layout; this slide gives the right card its own style
+    title: {text: "## A card of its own"}
+    left:  talk.@in-short
+    right: {section: talk.@petals, style: warm}
   - text: |                     # a whole slide written here
       # Thank you
 

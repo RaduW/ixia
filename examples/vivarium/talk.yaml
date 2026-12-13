@@ -17,9 +17,13 @@ resources:
   shell:    {terminal: demo, zoom: 1.2}
   shell-big: {terminal: demo, zoom: 1.5}
 
+styles:
+  card: "background: #eef3ff; border-radius: 16px; padding: 0.8em 1em"
+
 layouts:
-  console-notes:              # the shell on the left two thirds, notes on the right third
+  console-notes:              # the shell on the left two thirds, notes on a card on the right third
     areas: shell shell notes
+    style: {notes: card}
   title-two:                  # text at the top, two sections below it
     areas: |
       top   top
