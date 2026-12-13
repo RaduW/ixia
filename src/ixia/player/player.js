@@ -11,7 +11,7 @@
   const deck = document.getElementById("deck");
   const counter = document.getElementById("counter");
   const timerEl = document.getElementById("timer");
-  const slides = [];    // {el, content, kind, x, y, w, h}
+  const slides = [];    // {el, content, kind, parts, x, y, w, h}; a plain slide is its own one part
   let current = -1;
   let pan = 0;          // how far the camera has moved down a slide too tall for the screen (canvas units)
   let cam = null;       // the camera the screen shows now: {s, cx, cy}
@@ -38,14 +38,12 @@
     return node;
   }
 
-  data.slides.forEach(function (spec, i) {
-    const slide = el("section", "slide " + spec.kind);
-    slide.setAttribute("aria-label", "Slide " + (i + 1));
-    slide.dataset.ref = spec.ref;
+  // What a slide reference shows: the whole of a plain slide, or one region of a layout slide.
+  function makePart(spec) {
     let content;
     if (spec.kind === "page") {
       content = el("iframe");
-      content.dataset.src = spec.src;  // loaded when the slide is first shown
+      content.dataset.src = spec.src;  // loaded when the slide is shown (see loadPages)
       content.title = spec.ref;
     } else if (spec.kind === "terminal") {
       content = el("div", "term-box");  // not "terminal": xterm.js uses that class itself
@@ -65,12 +63,40 @@
         if (!img.complete) img.addEventListener("load", relayout);
       });
     }
-    slide.appendChild(content);
+    return {
+      content: content, kind: spec.kind, live: !!spec.live, terminal: spec.terminal, zoom: spec.zoom || 1,
+      loaded: false, session: null,
+    };
+  }
+
+  data.slides.forEach(function (spec, i) {
+    const slide = el("section", "slide " + spec.kind);
+    slide.setAttribute("aria-label", "Slide " + (i + 1));
+    slide.dataset.ref = spec.ref;
+    let s;
+    if (spec.kind === "layout") {
+      // A CSS grid of named regions, each showing what a slide could show.
+      const grid = el("div", "grid");
+      const rows = spec.areas.length, columns = spec.areas[0].split(" ").length;
+      grid.style.gridTemplateAreas = spec.areas.map(function (row) { return '"' + row + '"'; }).join(" ");
+      grid.style.gridTemplateRows = spec.rows || "repeat(" + rows + ", minmax(0, 1fr))";
+      grid.style.gridTemplateColumns = spec.columns || "repeat(" + columns + ", minmax(0, 1fr))";
+      const parts = spec.regions.map(function (r) {
+        const part = makePart(r);
+        part.region = el("div", "region region-" + r.kind + (r.center ? " center" : ""));
+        part.region.style.gridArea = r.name;
+        part.region.appendChild(part.content);
+        grid.appendChild(part.region);
+        return part;
+      });
+      s = { content: grid, kind: "layout", parts: parts, zoom: 1 };
+    } else {
+      s = makePart(spec);
+      s.parts = [s];  // a plain slide is its own one part
+    }
+    slide.appendChild(s.content);
     deck.appendChild(slide);
-    slides.push({
-      el: slide, content: content, kind: spec.kind, live: !!spec.live, terminal: spec.terminal,
-      zoom: spec.zoom || 1, x: 0, y: 0, w: 1, h: 1,
-    });
+    slides.push(Object.assign(s, { el: slide, x: 0, y: 0, w: 1, h: 1 }));
   });
 
   // ---- The canvas and the camera ----
@@ -94,6 +120,8 @@
         s.content.style.width = a.w / s.zoom + "px";
         s.content.style.height = a.h / s.zoom + "px";
         if (s.session) s.session.fit();
+      } else if (s.kind === "layout") {
+        layoutRegions(s, a);
       }
       s.w = s.content.offsetWidth || 1;
       s.h = s.content.offsetHeight || 1;
@@ -103,6 +131,46 @@
       s.y = -s.h / 2;
       x += page;
       previousPage = page;
+    });
+  }
+
+  // A layout slide takes the slide area, unscaled (its camera scale is 1). Its text regions share one font
+  // size: the largest within the deck's limits at which all of them fit; text that doesn't fit even at the
+  // smallest size scrolls in its region. Pages and terminals fill their region (with a zoom, laid out
+  // smaller and scaled up); images and diagrams are contained in theirs (CSS).
+  function layoutRegions(s, a) {
+    s.content.style.width = a.w + "px";
+    s.content.style.height = a.h + "px";
+    s.content.style.gap = Math.round(a.h * 0.035) + "px " + Math.round(a.w * 0.045) + "px";  // rows, columns
+    const texts = s.parts.filter(function (p) { return p.kind === "text"; });
+    if (texts.length) {
+      const fits = function (px) {
+        s.content.style.setProperty("--base", px + "px");
+        const g = s.content;
+        if (g.scrollHeight > g.clientHeight + 1 || g.scrollWidth > g.clientWidth + 1) return false;
+        // the text block itself, not the region's scroll size (a region in an `auto` row reports a little more)
+        return texts.every(function (p) {
+          return p.content.offsetHeight <= p.region.clientHeight + 1 && p.content.scrollWidth <= p.region.clientWidth + 1;
+        });
+      };
+      let low = (data.scale.min / 100) * window.innerHeight, high = (data.scale.max / 100) * window.innerHeight;
+      if (!fits(high)) {
+        if (fits(low)) {
+          for (let k = 0; k < 14; k++) {
+            const mid = (low + high) / 2;
+            if (fits(mid)) low = mid; else high = mid;
+          }
+        }
+        fits(low);
+      }
+    }
+    s.parts.forEach(function (p) {
+      if (p.kind !== "page" && p.kind !== "terminal") return;
+      const w = p.region.clientWidth, h = p.region.clientHeight;
+      p.content.style.width = w / p.zoom + "px";
+      p.content.style.height = h / p.zoom + "px";
+      p.content.style.transform = p.zoom === 1 ? "" : "scale(" + p.zoom + ")";
+      if (p.session) p.session.fit();
     });
   }
 
@@ -233,7 +301,7 @@
   // After a click in a terminal, every key goes to it (Esc too: a shell, an editor or an agent needs it).
   function terminalHasKeys() {
     const a = document.activeElement;
-    return a !== null && a.closest !== undefined && a.closest(".slide.terminal") !== null;
+    return a !== null && a.closest !== undefined && a.closest(".term-box") !== null;
   }
 
   function takeKeysBack() {
@@ -246,29 +314,35 @@
   // connections to one server, and an app that keeps a few streams open (Vivarium: three) would starve
   // the next one.
   function loadPages(i) {
-    [slides[i], slides[i + 1]].forEach(function (p) {
-      if (p && p.kind === "page" && !p.loaded && (!p.live || p === slides[i])) {
-        p.content.src = p.content.dataset.src;
-        p.loaded = true;
-      }
-    });
-    slides.forEach(function (p, k) {
-      if (!p.live || !p.loaded || k === i) return;
-      setTimeout(function () {  // after the transition, which still shows it
-        if (current === k || !p.loaded) return;
-        p.content.src = "about:blank";
-        p.loaded = false;
-      }, FLY_FAR_MS + 100);
+    [slides[i], slides[i + 1]].forEach(function (sl) {
+      if (!sl) return;
+      sl.parts.forEach(function (p) {
+        if (p.kind === "page" && !p.loaded && (!p.live || sl === slides[i])) {
+          p.content.src = p.content.dataset.src;
+          p.loaded = true;
+        }
+      });
     });
     // A terminal is attached while its slide is shown, like a live page.
-    if (slides[i].kind === "terminal" && !slides[i].session) slides[i].session = connectTerminal(slides[i]);
-    slides.forEach(function (p, k) {
-      if (!p.session || k === i) return;
-      setTimeout(function () {
-        if (current === k || !p.session) return;
-        p.session.close();
-        p.session = null;
-      }, FLY_FAR_MS + 100);
+    slides[i].parts.forEach(function (p) {
+      if (p.kind === "terminal" && !p.session) p.session = connectTerminal(p);
+    });
+    slides.forEach(function (sl, k) {
+      if (k === i) return;
+      sl.parts.forEach(function (p) {
+        if (!(p.live && p.loaded) && !p.session) return;
+        setTimeout(function () {  // after the transition, which still shows it
+          if (current === k) return;
+          if (p.live && p.loaded) {
+            p.content.src = "about:blank";
+            p.loaded = false;
+          }
+          if (p.session) {
+            p.session.close();
+            p.session = null;
+          }
+        }, FLY_FAR_MS + 100);
+      });
     });
   }
 
@@ -520,6 +594,10 @@
     e.preventDefault();
   });
 
+  // A press moves the focus before the click arrives, so who had the keys is noted on the press.
+  let keysWereTaken = false;
+  deck.addEventListener("pointerdown", function () { keysWereTaken = pageHasKeys() || terminalHasKeys(); }, true);
+
   deck.addEventListener("click", function (e) {
     if (e.target.closest("a, button, input, select, textarea, summary")) return;
     if (String(window.getSelection())) return;  // selecting text
@@ -537,14 +615,32 @@
       updateChrome();
       return;
     }
+    if (slides[current].kind === "layout") {
+      // In a terminal region a click gives it the keys; when a page or terminal had them, a click beside
+      // it takes them back; otherwise a click changes slides as usual.
+      const box = e.target.closest(".term-box");
+      const part = box && slides[current].parts.find(function (p) { return p.content === box; });
+      if (part) {
+        if (part.session) part.session.focus();
+        updateChrome();
+        return;
+      }
+      if (keysWereTaken) {
+        takeKeysBack();
+        updateChrome();
+        return;
+      }
+    }
     if (e.clientX < window.innerWidth * 0.2) show(current - 1);
     else show(current + 1);
   });
 
   // Keys an embedded page hands back (see KEY_BRIDGE in assets.py).
   window.addEventListener("message", function (e) {
-    const s = slides[current];
-    if (s.kind !== "page" || e.source !== s.content.contentWindow || !e.data || e.data.ixia !== "key") return;
+    const page = slides[current].parts.find(function (p) {
+      return p.kind === "page" && p.content.contentWindow === e.source;
+    });
+    if (!page || !e.data || e.data.ixia !== "key") return;
     takeKeysBack();
     if (e.data.key === "PageDown") show(current + 1);
     else if (e.data.key === "PageUp") show(current - 1);

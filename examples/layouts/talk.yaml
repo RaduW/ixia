@@ -1,0 +1,46 @@
+# Layouts: named regions in a slide. Show with `uv run ixia serve examples/layouts/talk.yaml`
+# (the last slide holds a terminal named "demo"; the others work from `ixia build` too).
+title: Layouts
+
+resources:
+  talk:  talk.md
+  flow:  flow.mermaid
+  flower: ixia.svg
+  shell: {terminal: demo}
+
+layouts:
+  title-sides:                  # a title over two columns
+    areas: |
+      title title
+      left  right
+    rows: auto 1fr
+    center: [title]
+  wide-left:                    # two columns, the left one twice as wide
+    areas: left left right
+
+slides:
+  - talk.## Layouts
+  - layout: title-sides
+    title: talk.## Why queues
+    left:  talk.## Pros
+    right: talk.## Cons
+  - layout: wide-left
+    left:  flow
+    right: talk.## In short
+  - layout:                     # drawn in the slide; the title centred by the columns alone
+      areas: |
+        .      title  .
+        flower flower notes
+      rows: auto 1fr
+      columns: 1fr auto 1fr
+    title:  talk.## The ixia
+    flower: flower
+    notes:  talk.## Six petals
+  - layout:
+      areas: |
+        code  shell
+        notes shell
+      rows: 3fr 2fr
+    code:  talk.## The fix
+    notes: talk.## Why it works
+    shell: shell

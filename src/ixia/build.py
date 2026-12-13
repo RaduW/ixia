@@ -17,7 +17,8 @@ from ixia.markdown import IMAGE_SUFFIXES, code_css, find_section, make_parser, r
 
 MARKER = ".ixia-build"
 TERMINAL_VENDOR = ("xterm.js", "xterm.css", "addon-fit.js", "xterm.LICENSE")
-DECK_KEYS = ("title", "resources", "slides", *config.SETTING_KEYS)
+DECK_KEYS = ("title", "resources", "layouts", "slides", *config.SETTING_KEYS)
+LAYOUT_KEYS = ("areas", "rows", "columns", "center")
 
 KINDS = {
     **{suffix: "markdown" for suffix in (".md", ".markdown")},
@@ -30,6 +31,8 @@ URL_PREFIXES = ("http://", "https://")
 ZOOM_RANGE = (0.25, 4.0)
 
 _HEADING_REF = re.compile(r"^(#{1,6})?\s*(.+?)\s*$", re.DOTALL)
+_REGION_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
+_TRACK_SIZE = re.compile(r"^(\d+(\.\d+)?(fr|%)|auto)$")
 
 DEFAULT_FONTS = {
     "text": 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
@@ -56,12 +59,34 @@ class Resource:
 
 
 @dataclass
+class Layout:
+    """Regions of a slide, drawn as rows of names (CSS grid-template-areas); `.` is an empty cell."""
+
+    areas: list[list[str]]
+    rows: str | None = None  # CSS track sizes, one per row; None: equal shares
+    columns: str | None = None
+    center: list[str] = field(default_factory=list)  # regions whose content is centred
+
+    @property
+    def regions(self) -> list[str]:
+        return list(dict.fromkeys(name for row in self.areas for name in row if name != "."))
+
+
+@dataclass
+class LayoutSlide:
+    layout: Layout
+    regions: dict[str, str]  # region name -> a slide reference, as a plain slide's
+    name: str | None  # the layout's name in `layouts:`, or None when drawn in the slide
+
+
+@dataclass
 class Deck:
     path: Path
     title: str
     resources: dict[str, Resource]
-    slides: list[str]
+    slides: list[str | LayoutSlide]
     settings: config.Settings
+    layouts: dict[str, Layout] = field(default_factory=dict)
 
 
 @dataclass
@@ -96,11 +121,19 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
         resource = _resource(str(alias), value, base, path)
         resources[resource.alias] = resource
 
+    raw_layouts = data.get("layouts") or {}
+    if not isinstance(raw_layouts, dict):
+        raise BuildError(f"{path}: `layouts:` must give each layout a name, e.g. `sides: {{areas: left right}}`")
+    layouts = {str(name): _layout(value, f"{path}: layout `{name}`") for name, value in raw_layouts.items()}
+
     raw_slides = data.get("slides")
     if not isinstance(raw_slides, list) or not raw_slides:
         raise BuildError(f"{path}: `slides:` must list the slides, e.g. `- pre.## Introduction`")
     slides = []
     for n, entry in enumerate(raw_slides, 1):
+        if isinstance(entry, dict) and "layout" in entry:
+            slides.append(_layout_slide(entry, layouts, f"{path}: slide {n}"))
+            continue
         if isinstance(entry, dict) and len(entry) == 1:
             # YAML reads `- pre.## Lifecycle: the end` as a mapping; a heading may well hold ": ".
             [(key, value)] = entry.items()
@@ -115,7 +148,94 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
     config.check(settings, str(path))
 
     title = data.get("title")
-    return Deck(path, str(title) if title else path.stem, resources, slides, settings)
+    return Deck(path, str(title) if title else path.stem, resources, slides, settings, layouts)
+
+
+def _layout(value: Any, where: str) -> Layout:
+    """`{areas: "...", rows: ..., columns: ..., center: [...]}`, or just the areas as text."""
+    if isinstance(value, str):
+        value = {"areas": value}
+    if not isinstance(value, dict):
+        raise BuildError(f"{where}: give `areas:` (rows of region names), and optionally `rows:`, `columns:`, `center:`")
+    unknown = set(map(str, value)) - set(LAYOUT_KEYS)
+    if unknown:
+        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed: {', '.join(LAYOUT_KEYS)})")
+    areas_text = value.get("areas")
+    if not isinstance(areas_text, str) or not areas_text.strip():
+        raise BuildError(f"{where}: `areas:` must draw the regions, one row per line, e.g. `left right`")
+    areas = [line.split() for line in areas_text.splitlines() if line.strip()]
+    if len({len(row) for row in areas}) != 1:
+        raise BuildError(f"{where}: every row of `areas:` needs the same number of cells (use `.` for an empty one)")
+    cells: dict[str, list[tuple[int, int]]] = {}
+    for r, row in enumerate(areas):
+        for c, name in enumerate(row):
+            if name == ".":
+                continue
+            if not _REGION_NAME.match(name):
+                raise BuildError(f"{where}: `{name}` can't name a region (letters, digits, - and _, not first a digit)")
+            cells.setdefault(name, []).append((r, c))
+    if not cells:
+        raise BuildError(f"{where}: `areas:` has no regions, only `.`")
+    for name, spots in cells.items():
+        rows = [r for r, _ in spots]
+        cols = [c for _, c in spots]
+        if len(spots) != (max(rows) - min(rows) + 1) * (max(cols) - min(cols) + 1):
+            raise BuildError(f"{where}: region `{name}` must be a rectangle")
+    layout = Layout(
+        areas,
+        _track_sizes(value.get("rows"), len(areas), "rows", where),
+        _track_sizes(value.get("columns"), len(areas[0]), "columns", where),
+    )
+    center = value.get("center") or []
+    if isinstance(center, str):
+        center = center.replace(",", " ").split()
+    if not isinstance(center, list):
+        raise BuildError(f"{where}: `center:` must list regions, e.g. `[title]`")
+    for name in map(str, center):
+        if name not in cells:
+            raise BuildError(f"{where}: `center:` names `{name}`, which isn't a region ({', '.join(cells)})")
+    layout.center = [str(name) for name in center]
+    return layout
+
+
+def _track_sizes(value: Any, count: int, what: str, where: str) -> str | None:
+    if value is None:
+        return None
+    sizes = str(value).split()
+    if len(sizes) != count:
+        raise BuildError(f"{where}: `{what}:` needs {count} size{'s' if count > 1 else ''}, one per {what[:-1]}; got {value!r}")
+    for size in sizes:
+        if not _TRACK_SIZE.match(size):
+            raise BuildError(f"{where}: `{what}:` size `{size}` must be like 1fr, 2.5fr, 30% or auto")
+    return " ".join(sizes)
+
+
+def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], where: str) -> LayoutSlide:
+    """`{layout: name or a drawing, region: reference, ...}`."""
+    value = entry["layout"]
+    name = None
+    if isinstance(value, str) and len(value.split()) == 1:
+        name = value.strip()
+        if name not in layouts:
+            known = ", ".join(layouts) or "none"
+            raise BuildError(f"{where}: no layout `{name}` (defined in `layouts:`: {known})")
+        layout = layouts[name]
+    else:
+        layout = _layout(value, f"{where}: `layout:`")
+    regions: dict[str, str] = {}
+    for key, ref in entry.items():
+        key = str(key)
+        if key == "layout":
+            continue
+        if key not in layout.regions:
+            raise BuildError(f"{where}: `{key}` isn't a region of the layout ({', '.join(layout.regions)})")
+        if not isinstance(ref, str) or not ref.strip():
+            raise BuildError(
+                f"{where}: region `{key}` must be a reference such as `pre.## Introduction`, got {ref!r} "
+                "(quote a heading that holds `: `)"
+            )
+        regions[key] = ref.strip()
+    return LayoutSlide(layout, regions, name)
 
 
 def _resource(alias: str, value: Any, base: Path, path: Path) -> Resource:
@@ -220,9 +340,9 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
             texts[resource.path] = strip_front_matter(raw)
         return texts[resource.path]
 
-    slides: list[dict[str, Any]] = []
-    for n, entry in enumerate(deck.slides, 1):
-        where = f"{deck.path}: slide {n} `{entry}`"
+    def part(entry: str, where: str) -> dict[str, Any]:
+        """What a slide reference shows: a whole slide, or one region of a layout."""
+        nonlocal uses_mermaid, uses_terminals
         if entry in deck.resources:
             alias, heading = entry, None
         else:
@@ -273,7 +393,29 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
             if resource.zoom is not None:
                 slide["zoom"] = resource.zoom
         uses_mermaid = uses_mermaid or mermaid
-        slides.append(slide)
+        return slide
+
+    slides: list[dict[str, Any]] = []
+    for n, entry in enumerate(deck.slides, 1):
+        if isinstance(entry, LayoutSlide):
+            where = f"{deck.path}: slide {n} (layout{' ' + entry.name if entry.name else ''})"
+            layout = entry.layout
+            slide: dict[str, Any] = {
+                "kind": "layout",
+                "ref": entry.name or "layout",
+                "areas": [" ".join(row) for row in layout.areas],
+            }
+            if layout.rows:
+                slide["rows"] = layout.rows
+            if layout.columns:
+                slide["columns"] = layout.columns
+            slide["regions"] = [
+                {"name": name, **({"center": True} if name in layout.center else {}), **part(ref, f"{where}, region `{name}` `{ref}`")}
+                for name, ref in entry.regions.items()
+            ]
+            slides.append(slide)
+        else:
+            slides.append(part(entry, f"{deck.path}: slide {n} `{entry}`"))
 
     player = package_files.files("ixia") / "player"
     data = {

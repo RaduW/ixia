@@ -122,8 +122,8 @@ html, body {
 /* Mermaid puts labels in <p> and other HTML: they must not take the slide's text styles. */
 .content .mermaid :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, table, pre) { margin: 0; max-width: none; }
 
-/* An embedded page gets the whole slide area (player.js sets its size); it lays itself out. */
-.slide.page iframe {
+/* An embedded page gets the whole slide area, or its region (player.js sets its size); it lays itself out. */
+.slide iframe {
   display: block;
   border: 1px solid var(--rule);
   border-radius: 6px;
@@ -131,19 +131,38 @@ html, body {
 }
 
 /* A terminal gets the whole slide area (player.js sets its size); xterm.js draws it. */
-.slide.terminal .term-box {
+.term-box {
   background: #1d1f23;
   border-radius: 6px;
   padding: 10px 12px;
   overflow: hidden;
 }
-.slide.terminal .terminal-screen { width: 100%; height: 100%; }
-.slide.terminal .terminal-screen * { box-sizing: content-box; }  /* xterm.js sizes its parts itself */
-.slide.terminal .terminal-note {
+.terminal-screen { width: 100%; height: 100%; }
+.terminal-screen * { box-sizing: content-box; }  /* xterm.js sizes its parts itself */
+.terminal-note {
   margin: 0;
   color: #e6e6e6;
   font: 18px/1.5 var(--font-code);
 }
+
+/* A layout slide: a grid of named regions over the slide area (player.js sets the size, the gap and, for
+   the text, --base). */
+.slide.layout .grid { display: grid; }
+.region { min-width: 0; min-height: 0; overflow: auto; }
+.region .content { width: auto; }
+.region .content :is(p, ul, ol, dl, blockquote, h1, h2, h3, h4, h5, h6) { max-width: none; }
+.region .content img { max-width: 100%; }
+.region.center { display: flex; align-items: center; justify-content: center; text-align: center; }
+.region.center .content :is(ul, ol) { text-align: left; }
+/* Pages and terminals fill their region; a zoom scales them from the top left corner. */
+.region-page, .region-terminal { overflow: hidden; }
+.region-page iframe, .region-terminal .term-box { transform-origin: 0 0; }
+/* Images and diagrams are as large as their region allows, keeping their shape. */
+.region-image, .region-diagram { overflow: hidden; }
+.region-image .content, .region-diagram .content { width: 100%; height: 100%; }
+.region-image .content img { display: block; width: 100%; height: 100%; max-width: none; object-fit: contain; }
+.region-diagram pre.mermaid { height: 100%; margin: 0; }
+.region-diagram pre.mermaid svg { width: 100%; height: 100%; max-width: none !important; }
 
 #counter, #more, #timer {
   position: fixed;

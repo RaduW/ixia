@@ -238,6 +238,15 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   by it (the server holds them until its first output), and focus in/out reports made it query the
   terminal again, swallowing the next key (the page doesn't pass them on). Opened from disk, the slide
   says it needs `ixia serve`.
+- **Layouts:** a slide may be `{layout: <name or definition>, <region>: <reference>, ...}`. A layout is CSS
+  grid: `areas` draws named regions (rows of words, `.` empty, a repeated name spans), with optional `rows`
+  and `columns` sizes (`Nfr`, `N%`, `auto`) and `center` (regions whose content is centred). Layouts are
+  defined in `layouts:` or written in place. Each region holds what a slide could (built by the same code).
+  A layout slide fills the slide area at camera scale 1. Its text regions share one font size, found by
+  binary search within `scale` so that all of them fit, real font size rather than a transform, so `auto`
+  tracks size themselves. Text that still doesn't fit scrolls in its region. Images and diagrams are
+  contained in their region; pages and terminals fill theirs, with `zoom` as a transform. Rejected: nested
+  row and column lists (awkward for spans and sizes) and only built-in layouts (too fixed).
 - **Mermaid 12.4.1** is bundled (MIT, 5.7 MB) and copied only into decks that have diagrams.
 - **The package name:** `ixia` is taken on PyPI, so publishing would need another distribution name (the
   command can stay `ixia`).

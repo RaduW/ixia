@@ -38,6 +38,9 @@ resources:                     # an alias for each file
   big:  {url: http://127.0.0.1:8090/, zoom: 1.5}  # a page with a zoom (also {file: x.html, zoom: …})
   shell: {terminal: review}    # a herdr-core terminal, live, by name or id (zoom works too); see "Terminal slides"
 
+layouts:                       # optional; regions for slides that show several things (see "Layouts")
+  sides: {areas: left right}
+
 slides:                        # one resource per slide, in order
   - pre.## Introduction        # a section: the heading and what's under it
   - pre.# First Chapter
@@ -46,6 +49,9 @@ slides:                        # one resource per slide, in order
   - img1                       # an image
   - dia1                       # a diagram
   - ani                        # an embedded page
+  - layout: sides              # several things on one slide, one per region
+    left:  pre.## Pros
+    right: img1
 
 fonts:                         # optional; by role: text, headings, code, terminal
   text: Inter                  # a font name, used if installed
@@ -81,6 +87,57 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
   empty (`text:`) gets the system font.
 - **Settings for every deck** (`fonts`, `scale`, `vault`, `transition`) go in `~/.config/ixia/config.yaml`; the deck file
   overrides them.
+
+## Layouts
+
+A slide can show several things side by side: a layout divides it into named regions, and each region holds
+what a slide could hold on its own (a section, a whole Markdown file, an image, a diagram, a page or a
+terminal). The regions are drawn with their names, one row per line, as in CSS grid:
+
+```yaml
+layouts:                       # defined once, used by name
+  title-sides:
+    areas: |
+      title title
+      left  right
+    rows: auto 1fr             # optional: the title row as tall as its text, the rest below
+    columns: 2fr 1fr           # optional: left two thirds, right one third
+    center: [title]            # optional: centre these regions' content
+
+slides:
+  - layout: title-sides
+    title: pre.## Why queues   # each region by its name
+    left:  dia1
+    right: pre.### In short
+  - layout:                    # or drawn in the slide itself
+      areas: |
+        code  shell
+        notes shell
+      rows: 3fr 2fr
+    code:  pre.### The fix
+    notes: pre.### Why it works
+    shell: shell
+```
+
+- **`areas`:** each word is a region and `.` is an empty cell. A name repeated across cells spans them, and
+  every region must be a rectangle. Every row has the same number of cells. `layouts: {sides: left right}`
+  is short for `{areas: left right}`.
+- **`rows` and `columns`** are optional and give one size per row or column: `1fr` is a share of the space
+  left, `30%` part of the slide, and `auto` as much as the content needs. Left out, rows and columns share
+  the space equally.
+- **The slide:** `layout:` is a name from `layouts:`, or a layout written in place. Every other key is a
+  region of it, so a misspelt name is an error. A region left out stays empty. A heading that holds `: `
+  needs quotes here (`right: "pre.## Lifecycle: the end"`).
+- **Centring:** `center: [title]` centres a region's content both ways. Or centre with the grid alone: a
+  title in the middle of `columns: 1fr auto 1fr`, with `.` either side (`. title .`). `auto` sizes a column
+  to its content, so it suits a short title, not a paragraph.
+- **Sizes:** a layout slide fills the slide area. Its text regions share one font size: the largest within
+  `scale` at which all of them fit, so two columns of text match. Text that doesn't fit even at
+  `scale.min` scrolls in its region (wheel or trackpad).
+- **Images and diagrams** grow or shrink to fill their region, keeping their shape. **Pages and terminals**
+  fill their region (`zoom` still makes them larger). A click in a terminal region gives it the keys; a click
+  beside a page or terminal that has them takes them back.
+- `examples/layouts/` shows several layouts.
 
 ## In the browser
 

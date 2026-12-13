@@ -337,7 +337,7 @@ def test_user_config_and_deck_override(tmp_path):
         ("resources: {t: t.md}\nslides: [t]\ntheme: dark\n", "unknown keys: theme"),
         ("resources: {t: t.md}\nslides: [t]\nfonts: {body: Inter}\n", "unknown font role"),
         ("resources: {t: t.md}\nslides: [t]\ntransition: wipe\n", "unknown transition `wipe`"),
-        ("resources: {t: t.md, i: i.png}\nslides: [i.## A]\n", "not a Markdown file"),
+        ('resources: {t: t.md, i: i.png}\nslides: [i.## A]\n', "not a Markdown file"),
         ("resources: {v: 'http://localhost:1/'}\nslides: [v.## A]\n", "is a live page, so it has no headings"),
         ("resources: {v: {url: 'http://x/', zoom: 9}}\nslides: [v]\n", "zoom must be a number from 0.25 to 4"),
         ("resources: {v: {url: 'http://x/', zoom: yes}}\nslides: [v]\n", "zoom must be a number"),
@@ -347,6 +347,20 @@ def test_user_config_and_deck_override(tmp_path):
         ("resources: {s: {terminal: review, url: 'http://x/'}}\nslides: [s]\n", "one of `file:`, `url:` or `terminal:`"),
         ("resources: {s: {terminal: ''}}\nslides: [s]\n", "must name a terminal"),
         ("resources: {s: {terminal: review}}\nslides: [s.## A]\n", "is a terminal, so it has no headings"),
+        ('resources: {t: t.md, i: i.png}\nlayouts: {x: {areas: "a b\\nc"}}\nslides: [t]\n', "same number of cells"),
+        ('resources: {t: t.md, i: i.png}\nlayouts: {x: {areas: "a b\\nb a"}}\nslides: [t]\n', "region `a` must be a rectangle"),
+        ('resources: {t: t.md, i: i.png}\nlayouts: {x: {areas: "a 1b"}}\nslides: [t]\n', "can.t name a region"),
+        ('resources: {t: t.md, i: i.png}\nlayouts: {x: {areas: ". ."}}\nslides: [t]\n', "has no regions"),
+        ('resources: {t: t.md, i: i.png}\nlayouts: {x: {areas: "a b", columns: 1fr}}\nslides: [t]\n', "needs 2 sizes"),
+        ('resources: {t: t.md, i: i.png}\nlayouts: {x: {areas: "a b", columns: 1fr 2px}}\nslides: [t]\n', "size `2px` must be like"),
+        ('resources: {t: t.md, i: i.png}\nlayouts: {x: {areas: "a b", center: [c]}}\nslides: [t]\n', "`center:` names `c`"),
+        ('resources: {t: t.md, i: i.png}\nlayouts: {x: {areas: "a b", gap: 2}}\nslides: [t]\n', "unknown keys: gap"),
+        ('resources: {t: t.md, i: i.png}\nlayouts: {x: {rows: auto}}\nslides: [t]\n', "`areas:` must draw the regions"),
+        ('resources: {t: t.md, i: i.png}\nslides: [{layout: nope, a: t}]\n', "no layout `nope`"),
+        ('resources: {t: t.md, i: i.png}\nlayouts: {x: "a b"}\nslides: [{layout: x, c: t}]\n', "`c` isn't a region of the layout"),
+        ('resources: {t: t.md, i: i.png}\nlayouts: {x: "a b"}\nslides: [{layout: x, a: 3}]\n', "region `a` must be a reference"),
+        ('resources: {t: t.md, i: i.png}\nslides: [{layout: "a b", a: t.Nope}]\n', "region `a` `t.Nope`.*heading not found"),
+        ('resources: {t: t.md, i: i.png}\nslides: [{layout: "a b", a: x}]\n', "region `a` `x`.*no resource `x`"),
     ],
 )
 def test_errors(tmp_path, yaml_text, message):
@@ -356,6 +370,57 @@ def test_errors(tmp_path, yaml_text, message):
     deck = write(tmp_path / "d.yaml", yaml_text)
     with pytest.raises(BuildError, match=message):
         build(deck, tmp_path / "out")
+
+
+def test_layouts(tmp_path):
+    write(tmp_path / "t.md", "## Title\n\n## Left\n\nleft text\n\n## Right: more\n\nright text\n")
+    write(tmp_path / "flow.mermaid", "flowchart LR\n  A --> B\n")
+    deck = write(
+        tmp_path / "d.yaml",
+        """
+resources: {t: t.md, flow: flow.mermaid, shell: {terminal: demo}}
+layouts:
+  title-sides:
+    areas: |
+      title title
+      left  right
+    rows: auto 1fr
+    center: [title]
+slides:
+  - t.## Title
+  - layout: title-sides
+    title: t.## Title
+    left: t.## Left
+    right: "t.## Right: more"
+  - layout: {areas: ". head .\\nflow flow shell", columns: 1fr auto 1fr}
+    flow: flow
+    shell: shell
+""",
+    )
+    build(deck, tmp_path / "out")
+    data = slides_of(tmp_path / "out")
+    plain, named, inline = data["slides"]
+    assert plain["kind"] == "text"
+    assert named["kind"] == "layout" and named["ref"] == "title-sides"
+    assert named["areas"] == ["title title", "left right"]
+    assert named["rows"] == "auto 1fr" and "columns" not in named
+    regions = {r["name"]: r for r in named["regions"]}
+    assert regions["title"]["center"] is True and "center" not in regions["left"]
+    assert regions["left"]["kind"] == "text" and "left text" in regions["left"]["html"]
+    assert "right text" in regions["right"]["html"]
+    assert inline["ref"] == "layout" and inline["areas"] == [". head .", "flow flow shell"]
+    assert inline["columns"] == "1fr auto 1fr"
+    assert [(r["name"], r["kind"]) for r in inline["regions"]] == [("flow", "diagram"), ("shell", "terminal")]
+    # a region left out (`head`) stays empty; Mermaid and xterm.js come along for regions too
+    assert (tmp_path / "out/vendor/mermaid.min.js").is_file()
+    assert (tmp_path / "out/vendor/xterm.js").is_file()
+
+
+def test_a_heading_with_a_colon_still_reads_as_a_slide(tmp_path):
+    write(tmp_path / "t.md", "## Lifecycle: the end\n\nx\n")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides:\n  - t.## Lifecycle: the end\n")
+    build(deck, tmp_path / "out")
+    assert slides_of(tmp_path / "out")["slides"][0]["ref"] == "t.## Lifecycle: the end"
 
 
 def test_missing_image_stops_the_build(tmp_path):
