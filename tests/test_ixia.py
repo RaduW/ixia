@@ -419,17 +419,17 @@ slides:
 def test_section_ids(tmp_path):
     write(
         tmp_path / "t.md",
-        "## Why queues, reworded <!-- #why -->\n\nbecause\n\n### Detail\n\nmore\n\n"
-        "## Pros\n<!-- #pros -->\n\n- cheap\n\n## Cons\n\n- slow\n",
+        "## Why queues, reworded <!-- @why -->\n\nbecause\n\n### Detail\n\nmore\n\n"
+        "## Pros\n<!-- @pros -->\n\n- cheap\n\n## Cons\n\n- slow\n",
     )
     deck = write(
         tmp_path / "d.yaml",
-        "resources: {t: t.md}\nslides:\n  - t#why\n  - t.## Why queues, reworded\n"
-        "  - layout: {areas: a b}\n    a: t#pros\n    b: t.## Cons\n",
+        "resources: {t: t.md}\nslides:\n  - t.@why\n  - t.## Why queues, reworded\n"
+        "  - layout: {areas: a b}\n    a: t.@pros\n    b: t.## Cons\n",
     )
     build(deck, tmp_path / "out")
     by_id, by_heading, layout = slides_of(tmp_path / "out")["slides"]
-    assert by_id["ref"] == "t#why" and by_id["kind"] == "text"
+    assert by_id["ref"] == "t.@why" and by_id["kind"] == "text"
     assert "because" in by_id["html"] and "more" in by_id["html"] and "Pros" not in by_id["html"]  # the whole section
     assert by_heading["html"] == by_id["html"]  # the heading still matches by its words, the comment aside
     assert "cheap" in layout["regions"][0]["html"] and "slow" not in layout["regions"][0]["html"]
@@ -438,10 +438,12 @@ def test_section_ids(tmp_path):
 @pytest.mark.parametrize(
     "markdown, ref, message",
     [
-        ("## A <!-- #a -->\n", "t#b", "no section with the id #b. Ids in the file: #a"),
-        ("## A\n", "t#a", "no section with the id #a. Ids in the file: none"),
-        ("## A <!-- #a -->\n## B <!-- #a -->\n", "t#a", "the id #a is on two headings"),
-        ("## A <!-- #a -->\n", "i#a", "`i` is not a Markdown file"),
+        ("## A <!-- @a -->\n", "t.@b", "no section with the id @b. Ids in the file: @a"),
+        ("## A\n", "t.@a", "no section with the id @a. Ids in the file: none"),
+        ("## A <!-- @a -->\n## B <!-- @a -->\n", "t.@a", "the id @a is on two headings"),
+        ("## A <!-- @a -->\n", "i.@a", "`i` is not a Markdown file"),
+        ("## A <!-- @a -->\n", "t#a", "ids are written `t.@a`"),  # the old form
+        ("## A <!-- #a -->\n", "t.@a", "no section with the id @a. Ids in the file: none"),
     ],
 )
 def test_section_id_errors(tmp_path, markdown, ref, message):
@@ -500,16 +502,16 @@ def test_inline_text_errors(tmp_path, slides, message):
 
 
 def test_zoomed_sections(tmp_path):
-    write(tmp_path / "t.md", "## Pros <!-- #pros -->\n\n- cheap\n\n## Cons\n\n- slow\n")
+    write(tmp_path / "t.md", "## Pros <!-- @pros -->\n\n- cheap\n\n## Cons\n\n- slow\n")
     deck = write(
         tmp_path / "d.yaml",
-        "resources: {t: t.md}\nslides:\n  - section: t#pros\n"
-        "  - layout: {areas: a b c}\n    a: {section: t#pros, zoom: 1.5}\n    b: {section: t.## Cons, zoom: 0.8}\n"
+        "resources: {t: t.md}\nslides:\n  - section: t.@pros\n"
+        "  - layout: {areas: a b c}\n    a: {section: t.@pros, zoom: 1.5}\n    b: {section: t.## Cons, zoom: 0.8}\n"
         "    c: {section: t}\n",
     )
     build(deck, tmp_path / "out")
     plain, layout = slides_of(tmp_path / "out")["slides"]
-    assert plain["ref"] == "t#pros" and "cheap" in plain["html"]
+    assert plain["ref"] == "t.@pros" and "cheap" in plain["html"]
     a, b, c = layout["regions"]
     assert a["zoom"] == 1.5 and "cheap" in a["html"] and "slow" not in a["html"]
     assert b["zoom"] == 0.8 and "slow" in b["html"]
@@ -519,15 +521,15 @@ def test_zoomed_sections(tmp_path):
 @pytest.mark.parametrize(
     "slides, message",
     [
-        ("[{section: t#pros, zoom: 2}]", "`zoom` on a section is for a layout region"),
+        ("[{section: t.@pros, zoom: 2}]", "`zoom` on a section is for a layout region"),
         ("[{layout: 'a b', a: {section: i, zoom: 2}}]", "`i` is an image"),
-        ("[{layout: 'a b', a: {section: t#pros, size: 2}}]", "unknown keys: size"),
-        ("[{layout: 'a b', a: {section: t#nope, zoom: 2}}]", "region `a` `t#nope`.*no section with the id #nope"),
+        ("[{layout: 'a b', a: {section: t.@pros, size: 2}}]", "unknown keys: size"),
+        ("[{layout: 'a b', a: {section: t.@nope, zoom: 2}}]", "region `a` `t.@nope`.*no section with the id @nope"),
         ("[{layout: 'a b', a: {section: '', zoom: 2}}]", "`section:` must be a Markdown reference"),
     ],
 )
 def test_zoomed_section_errors(tmp_path, slides, message):
-    write(tmp_path / "t.md", "## Pros <!-- #pros -->\n")
+    write(tmp_path / "t.md", "## Pros <!-- @pros -->\n")
     write(tmp_path / "i.png", "")
     deck = write(tmp_path / "d.yaml", f"resources: {{t: t.md, i: i.png}}\nslides: {slides}\n")
     with pytest.raises(BuildError, match=message):

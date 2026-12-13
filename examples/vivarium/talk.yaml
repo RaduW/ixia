@@ -27,8 +27,8 @@ layouts:
     rows: auto 1fr
 
 slides:
-  - title.# Start
-  - title.# Vivarium, live
+  - title.@start
+  - title.@vivarium
   - shell      # a shell: start things, show what's running
   - shell-big  # the same shell, larger text
   - events   # the live event list
@@ -40,21 +40,21 @@ slides:
   - whole    # the whole study, at Vivarium's own size
   - shell    # back in the shell, as it is now
 
-  # Layouts: several things on one slide. Sections by id (`## What we send <!-- #send -->` in layouts.md),
+  # Layouts: several things on one slide. Sections by id (`## What we send <!-- @send -->` in layouts.md),
   # so rewording a heading doesn't break the deck.
-  - notes#layouts
+  - notes.@layouts
   - layout: console-notes
     shell: shell
-    notes: notes#shell-notes
+    notes: notes.@shell-notes
   - layout: title-two
-    top:   notes#testing
-    left:  notes#send
-    right: notes#check
+    top:   notes.@testing
+    left:  notes.@send
+    right: notes.@check
   - layout:                   # drawn in the slide: a Vivarium panel with notes beside it
       areas: events notes
       columns: 3fr 2fr
     events: events
-    notes:  notes#events-notes
+    notes:  notes.@events-notes
   - layout:                   # a title centred above three columns
       areas: |
         title   title title
@@ -66,13 +66,13 @@ slides:
         ## One study, many views
         Three steps, each shown live in Vivarium.
       zoom: 1.2
-    request: notes#request
-    event:   notes#event
-    check:   notes#check-step
+    request: notes.@request
+    event:   notes.@event
+    check:   notes.@check-step
   - layout:                   # the shell beside Vivarium's events: run something, watch it arrive
       areas: shell events
     shell:  shell
     events: events
-  - title.# The End
+  - title.@end
 
 transition: canvas

@@ -171,8 +171,9 @@ def headings(md: MarkdownIt, text: str) -> list[Heading]:
 
 
 # A section's id, for references that survive a change of its heading's wording: an HTML comment at the end of
-# the heading's line, or alone on the line below it: `## Why queues <!-- #why -->`. Invisible when rendered.
-_ID_COMMENT = re.compile(r"<!--\s*#([A-Za-z0-9_][A-Za-z0-9_-]*)\s*-->")
+# the heading's line, or alone on the line below it: `## Why queues <!-- @why -->`, referred to as `talk.@why`.
+# Invisible when rendered.
+_ID_COMMENT = re.compile(r"<!--\s*@([A-Za-z0-9_][A-Za-z0-9_-]*)\s*-->")
 
 
 def section_ids(md: MarkdownIt, text: str, where: str) -> dict[str, Heading]:
@@ -187,17 +188,17 @@ def section_ids(md: MarkdownIt, text: str, where: str) -> dict[str, Heading]:
         if found is None:
             continue
         if found.group(1) in ids:
-            raise BuildError(f"{where}: the id #{found.group(1)} is on two headings: “{ids[found.group(1)].text}” and “{h.text}”")
+            raise BuildError(f"{where}: the id @{found.group(1)} is on two headings: “{ids[found.group(1)].text}” and “{h.text}”")
         ids[found.group(1)] = h
     return ids
 
 
 def find_section_by_id(md: MarkdownIt, text: str, section_id: str, where: str) -> str:
-    """The section whose heading carries `<!-- #section_id -->`, as find_section gives it."""
+    """The section whose heading carries `<!-- @section_id -->`, as find_section gives it."""
     ids = section_ids(md, text, where)
     if section_id not in ids:
-        known = ", ".join(f"#{i}" for i in list(ids)[:12]) or "none (add `<!-- #id -->` after a heading)"
-        raise BuildError(f"{where}: no section with the id #{section_id}. Ids in the file: {known}")
+        known = ", ".join(f"@{i}" for i in list(ids)[:12]) or "none (add `<!-- @id -->` after a heading)"
+        raise BuildError(f"{where}: no section with the id @{section_id}. Ids in the file: {known}")
     return _section(text, headings(md, text), ids[section_id])
 
 

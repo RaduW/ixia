@@ -76,7 +76,7 @@ class InlineText:
 
 @dataclass
 class ZoomedSection:
-    """A Markdown reference with a zoom, for a layout region: `{section: talk#pros, zoom: 1.5}`."""
+    """A Markdown reference with a zoom, for a layout region: `{section: talk.@pros, zoom: 1.5}`."""
 
     ref: str
     zoom: float | None = None
@@ -276,7 +276,7 @@ def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], where: str)
             continue
         if not isinstance(ref, str) or not ref.strip():
             raise BuildError(
-                f"{where}: region `{key}` must be a reference such as `pre#intro` or `pre.## Introduction`, "
+                f"{where}: region `{key}` must be a reference such as `pre.@intro` or `pre.## Introduction`, "
                 f"`{{section: ..., zoom: ...}}` or `{{text: ...}}`; got {ref!r} (quote a heading that holds `: `)"
             )
         regions[key] = ref.strip()
@@ -299,7 +299,7 @@ def _zoomed_section(value: dict[str, Any], where: str) -> ZoomedSection:
         raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `section:`: zoom)")
     ref = value["section"]
     if not isinstance(ref, str) or not ref.strip():
-        raise BuildError(f"{where}: `section:` must be a Markdown reference, e.g. `talk#pros` or `talk.## Pros`")
+        raise BuildError(f"{where}: `section:` must be a Markdown reference, e.g. `talk.@pros` or `talk.## Pros`")
     return ZoomedSection(ref.strip(), _text_zoom(value.get("zoom"), where))
 
 
@@ -441,22 +441,23 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
             if entry.zoom is not None:
                 inline["zoom"] = entry.zoom
             return inline
-        alias, hash_mark, section_id = entry.partition("#")
-        if hash_mark and alias in deck.resources:  # `talk#why`: the section with that id
-            resource = deck.resources[alias]
-            if resource.kind != "markdown":
-                raise BuildError(f"{where}: `{alias}` is not a Markdown file, so it has no sections")
-            section = find_section_by_id(md, markdown_text(resource), section_id.strip(), where)
-            content, mermaid = render(md, section, images.resolver(resource.path))
-            uses_mermaid = uses_mermaid or mermaid
-            return {"ref": entry, "kind": "text", "html": content}
         if entry in deck.resources:
             alias, heading = entry, None
         else:
             alias, dot, heading = entry.partition(".")
             if not dot or alias not in deck.resources:
+                old_alias, hash_mark, old_id = entry.partition("#")
+                if hash_mark and old_alias in deck.resources:
+                    raise BuildError(f"{where}: ids are written `{old_alias}.@{old_id.strip()}`")
                 raise BuildError(f"{where}: no resource `{alias}` (defined: {', '.join(deck.resources)})")
         resource = deck.resources[alias]
+        if heading is not None and heading.strip().startswith("@"):  # `talk.@why`: the section with that id
+            if resource.kind != "markdown":
+                raise BuildError(f"{where}: `{alias}` is not a Markdown file, so it has no sections")
+            section = find_section_by_id(md, markdown_text(resource), heading.strip()[1:].strip(), where)
+            content, mermaid = render(md, section, images.resolver(resource.path))
+            uses_mermaid = uses_mermaid or mermaid
+            return {"ref": entry, "kind": "text", "html": content}
         slide: dict[str, Any] = {"ref": entry}
 
         if heading is not None:
