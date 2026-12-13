@@ -25,8 +25,8 @@ from ixia.markdown import (
 
 MARKER = ".ixia-build"
 TERMINAL_VENDOR = ("xterm.js", "xterm.css", "addon-fit.js", "xterm.LICENSE")
-DECK_KEYS = ("title", "resources", "layouts", "slides", *config.SETTING_KEYS)
-LAYOUT_KEYS = ("areas", "rows", "columns", "center")
+DECK_KEYS = ("title", "resources", "styles", "layouts", "slides", *config.SETTING_KEYS)
+LAYOUT_KEYS = ("areas", "rows", "columns", "center", "style")
 
 KINDS = {
     **{suffix: "markdown" for suffix in (".md", ".markdown")},
@@ -72,14 +72,17 @@ class InlineText:
 
     text: str
     zoom: float | None = None  # in a layout region: this text's size against the slide's other text
+    style: str | None = None  # in a layout region: CSS for the region, instead of the layout's
 
 
 @dataclass
 class ZoomedSection:
-    """A Markdown reference with a zoom, for a layout region: `{section: talk.@pros, zoom: 1.5}`."""
+    """What a layout region shows, with options: `{section: talk.@pros, zoom: 1.5, style: card}`.
+    `section:` takes any reference; `zoom` only Markdown."""
 
     ref: str
     zoom: float | None = None
+    style: str | None = None  # CSS for the region, instead of the layout's
 
 
 Reference = str | InlineText | ZoomedSection  # what a slide or a region shows
@@ -93,6 +96,7 @@ class Layout:
     rows: str | None = None  # CSS track sizes, one per row; None: equal shares
     columns: str | None = None
     center: list[str] = field(default_factory=list)  # regions whose content is centred
+    style: dict[str, str] = field(default_factory=dict)  # region -> CSS for its box
 
     @property
     def regions(self) -> list[str]:
@@ -148,10 +152,15 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
         resource = _resource(str(alias), value, base, path)
         resources[resource.alias] = resource
 
+    raw_styles = data.get("styles") or {}
+    if not isinstance(raw_styles, dict):
+        raise BuildError(f"{path}: `styles:` must give each style a name, e.g. `card: \"background: #eef3ff\"`")
+    styles = {str(name): _css(value, f"{path}: style `{name}`") for name, value in raw_styles.items()}
+
     raw_layouts = data.get("layouts") or {}
     if not isinstance(raw_layouts, dict):
         raise BuildError(f"{path}: `layouts:` must give each layout a name, e.g. `sides: {{areas: left right}}`")
-    layouts = {str(name): _layout(value, f"{path}: layout `{name}`") for name, value in raw_layouts.items()}
+    layouts = {str(name): _layout(value, styles, f"{path}: layout `{name}`") for name, value in raw_layouts.items()}
 
     raw_slides = data.get("slides")
     if not isinstance(raw_slides, list) or not raw_slides:
@@ -159,19 +168,17 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
     slides = []
     for n, entry in enumerate(raw_slides, 1):
         if isinstance(entry, dict) and "layout" in entry:
-            slides.append(_layout_slide(entry, layouts, f"{path}: slide {n}"))
+            slides.append(_layout_slide(entry, layouts, styles, f"{path}: slide {n}"))
             continue
-        if isinstance(entry, dict) and "text" in entry:
-            text = _inline_text(entry, f"{path}: slide {n}")
-            if text.zoom is not None:
-                raise BuildError(f"{path}: slide {n}: `zoom` on text is for a layout region (a text slide is fitted to the screen)")
-            slides.append(text)
-            continue
-        if isinstance(entry, dict) and "section" in entry:
-            section = _zoomed_section(entry, f"{path}: slide {n}")
-            if section.zoom is not None:
-                raise BuildError(f"{path}: slide {n}: `zoom` on a section is for a layout region (a text slide is fitted to the screen)")
-            slides.append(section.ref)
+        if isinstance(entry, dict) and ("text" in entry or "section" in entry):
+            where = f"{path}: slide {n}"
+            shown = _inline_text(entry, styles, where) if "text" in entry else _zoomed_section(entry, styles, where)
+            what = "text" if "text" in entry else "a section"
+            if shown.zoom is not None:
+                raise BuildError(f"{where}: `zoom` on {what} is for a layout region (a text slide is fitted to the screen)")
+            if shown.style is not None:
+                raise BuildError(f"{where}: `style` is for a layout region")
+            slides.append(shown if isinstance(shown, InlineText) else shown.ref)
             continue
         if isinstance(entry, dict) and len(entry) == 1:
             # YAML reads `- pre.## Lifecycle: the end` as a mapping; a heading may well hold ": ".
@@ -190,7 +197,26 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
     return Deck(path, str(title) if title else path.stem, resources, slides, settings, layouts)
 
 
-def _layout(value: Any, where: str) -> Layout:
+def _css(value: Any, where: str) -> str:
+    """CSS declarations for a region's box, e.g. `background: #eef3ff; border-radius: 16px`."""
+    if not isinstance(value, str) or not value.strip():
+        raise BuildError(f"{where}: must be CSS, e.g. \"background: #eef3ff; border-radius: 16px; padding: 1em\"")
+    if any(c in value for c in "{}<"):
+        raise BuildError(f"{where}: CSS declarations only (no `{{`, `}}` or `<`), e.g. \"background: #eef3ff\"")
+    return " ".join(value.split()).rstrip(";")
+
+
+def _resolve_style(value: Any, styles: dict[str, str], where: str) -> str:
+    """A style's name from `styles:`, or CSS written in place."""
+    if isinstance(value, str) and value.strip() in styles:
+        return styles[value.strip()]
+    if isinstance(value, str) and ":" in value:
+        return _css(value, where)
+    known = ", ".join(styles) or "none"
+    raise BuildError(f"{where}: no style `{value}` (defined in `styles:`: {known}; or write CSS, e.g. \"background: #eef3ff\")")
+
+
+def _layout(value: Any, styles: dict[str, str], where: str) -> Layout:
     """`{areas: "...", rows: ..., columns: ..., center: [...]}`, or just the areas as text."""
     if isinstance(value, str):
         value = {"areas": value}
@@ -234,6 +260,13 @@ def _layout(value: Any, where: str) -> Layout:
         if name not in cells:
             raise BuildError(f"{where}: `center:` names `{name}`, which isn't a region ({', '.join(cells)})")
     layout.center = [str(name) for name in center]
+    style = value.get("style") or {}
+    if not isinstance(style, dict):
+        raise BuildError(f"{where}: `style:` must map regions to a style, e.g. `{{notes: card}}`")
+    for name, css in style.items():
+        if str(name) not in cells:
+            raise BuildError(f"{where}: `style:` names `{name}`, which isn't a region ({', '.join(cells)})")
+        layout.style[str(name)] = _resolve_style(css, styles, f"{where}: style of `{name}`")
     return layout
 
 
@@ -249,7 +282,7 @@ def _track_sizes(value: Any, count: int, what: str, where: str) -> str | None:
     return " ".join(sizes)
 
 
-def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], where: str) -> LayoutSlide:
+def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], styles: dict[str, str], where: str) -> LayoutSlide:
     """`{layout: name or a drawing, region: reference, ...}`."""
     value = entry["layout"]
     name = None
@@ -260,7 +293,7 @@ def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], where: str)
             raise BuildError(f"{where}: no layout `{name}` (defined in `layouts:`: {known})")
         layout = layouts[name]
     else:
-        layout = _layout(value, f"{where}: `layout:`")
+        layout = _layout(value, styles, f"{where}: `layout:`")
     regions: dict[str, str] = {}
     for key, ref in entry.items():
         key = str(key)
@@ -269,38 +302,44 @@ def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], where: str)
         if key not in layout.regions:
             raise BuildError(f"{where}: `{key}` isn't a region of the layout ({', '.join(layout.regions)})")
         if isinstance(ref, dict) and "text" in ref:
-            regions[key] = _inline_text(ref, f"{where}: region `{key}`")
+            regions[key] = _inline_text(ref, styles, f"{where}: region `{key}`")
             continue
         if isinstance(ref, dict) and "section" in ref:
-            regions[key] = _zoomed_section(ref, f"{where}: region `{key}`")
+            regions[key] = _zoomed_section(ref, styles, f"{where}: region `{key}`")
             continue
         if not isinstance(ref, str) or not ref.strip():
             raise BuildError(
                 f"{where}: region `{key}` must be a reference such as `pre.@intro` or `pre.## Introduction`, "
-                f"`{{section: ..., zoom: ...}}` or `{{text: ...}}`; got {ref!r} (quote a heading that holds `: `)"
+                f"`{{section: ..., zoom: ..., style: ...}}` or `{{text: ...}}`; got {ref!r} (quote a heading that holds `: `)"
             )
         regions[key] = ref.strip()
     return LayoutSlide(layout, regions, name)
 
 
-def _inline_text(value: dict[str, Any], where: str) -> InlineText:
-    unknown = set(map(str, value)) - {"text", "zoom"}
+def _inline_text(value: dict[str, Any], styles: dict[str, str], where: str) -> InlineText:
+    unknown = set(map(str, value)) - {"text", "zoom", "style"}
     if unknown:
-        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `text:`: zoom)")
+        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `text:`: zoom, style)")
     text = value["text"]
     if not isinstance(text, (str, int, float)) or isinstance(text, bool) or not str(text).strip():
         raise BuildError(f"{where}: `text:` must hold Markdown, e.g. `text: \"## A title\"`")
-    return InlineText(str(text), _text_zoom(value.get("zoom"), where))
+    return InlineText(str(text), _text_zoom(value.get("zoom"), where), _region_style(value, styles, where))
 
 
-def _zoomed_section(value: dict[str, Any], where: str) -> ZoomedSection:
-    unknown = set(map(str, value)) - {"section", "zoom"}
+def _zoomed_section(value: dict[str, Any], styles: dict[str, str], where: str) -> ZoomedSection:
+    unknown = set(map(str, value)) - {"section", "zoom", "style"}
     if unknown:
-        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `section:`: zoom)")
+        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `section:`: zoom, style)")
     ref = value["section"]
     if not isinstance(ref, str) or not ref.strip():
-        raise BuildError(f"{where}: `section:` must be a Markdown reference, e.g. `talk.@pros` or `talk.## Pros`")
-    return ZoomedSection(ref.strip(), _text_zoom(value.get("zoom"), where))
+        raise BuildError(f"{where}: `section:` must be a reference, e.g. `talk.@pros`, `talk.## Pros` or `shell`")
+    return ZoomedSection(ref.strip(), _text_zoom(value.get("zoom"), where), _region_style(value, styles, where))
+
+
+def _region_style(value: dict[str, Any], styles: dict[str, str], where: str) -> str | None:
+    if value.get("style") is None:
+        return None
+    return _resolve_style(value["style"], styles, f"{where}: `style`")
 
 
 def _text_zoom(zoom: Any, where: str) -> float | None:
@@ -353,6 +392,13 @@ def _resource(alias: str, value: Any, base: Path, path: Path) -> Resource:
     if zoom is not None and kind != "page":
         raise BuildError(f"{where}: zoom is only for pages (.html or an address)")
     return Resource(alias, file, kind, zoom=zoom)
+
+
+def _style_of(name: str, ref: Reference, layout: Layout) -> dict[str, str]:
+    """The region's CSS: the slide's own, or else the layout's."""
+    own = ref.style if isinstance(ref, (InlineText, ZoomedSection)) else None
+    css = own if own is not None else layout.style.get(name)
+    return {"style": css} if css else {}
 
 
 def _label(ref: Reference) -> str:
@@ -424,7 +470,7 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
         nonlocal uses_mermaid, uses_terminals
         if isinstance(entry, ZoomedSection):
             zoomed = part(entry.ref, where)
-            if zoomed["kind"] != "text":
+            if entry.zoom is not None and zoomed["kind"] != "text":
                 raise BuildError(
                     f"{where}: `section:` with a zoom is for Markdown; `{entry.ref}` is "
                     f"{'an' if zoomed['kind'][0] in 'aeiou' else 'a'} {zoomed['kind']} "
@@ -522,6 +568,7 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
                     "name": name,
                     **({"center": True} if name in layout.center else {}),
                     **part(ref, f"{where}, region `{name}` `{_label(ref)}`"),
+                    **_style_of(name, ref, layout),
                 }
                 for name, ref in entry.regions.items()
             ]

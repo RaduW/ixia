@@ -41,8 +41,11 @@ resources:                     # an alias for each file
   big:  {url: http://127.0.0.1:8090/, zoom: 1.5}  # a page with a zoom (also {file: x.html, zoom: …})
   shell: {terminal: review}    # a herdr-core terminal, live, by name or id (zoom works too); see "Terminal slides"
 
+styles:                        # optional; CSS for layout regions, by name (see "Layouts")
+  card: "background: #eef3ff; border-radius: 16px; padding: 1em"
+
 layouts:                       # optional; regions for slides that show several things (see "Layouts")
-  sides: {areas: left right}
+  sides: {areas: left right, style: {left: card}}
 
 slides:                        # one resource per slide, in order
   - pre.@intro                 # a section by its id: `## Introduction <!-- @intro -->` in the file
@@ -144,7 +147,8 @@ slides:
   needs quotes here (`right: "pre.## Lifecycle: the end"`); an id (`right: pre.@end`) doesn't.
 - **Zoom on text:** a section from a file takes a `zoom` as `{section: …, zoom: …}`. It makes that region's
   text that much larger (or smaller) than the slide's other text, and the fitting allows for it.
-  `section:` takes any Markdown reference (`pre.@pros`, `pre.## Pros`, or a whole file `pre`):
+  `section:` is what the region shows: any reference (`pre.@pros`, `pre.## Pros`, a whole file `pre`, an
+  image, a page, a terminal), but `zoom` there is for Markdown only:
 
   ```yaml
       left:  {section: pre.@pros, zoom: 1.5}
@@ -159,6 +163,28 @@ slides:
           Three steps, each shown live in Vivarium.
         zoom: 1.2
   ```
+- **Styles:** CSS for a region's box, to make it a card: a background, rounded corners, padding. Define it
+  once by name in `styles:` and give it to a layout's regions; a slide can give one of its regions another
+  style, which replaces the layout's for that region there. Anywhere a style's name goes, CSS written in
+  place works too:
+
+  ```yaml
+  styles:
+    card: "background: #eef3ff; border-radius: 16px; padding: 0.8em 1em"
+  layouts:
+    cards:
+      areas: left right
+      style: {left: card, right: card}      # a style's name, or CSS: {right: "background: #fee"}
+  slides:
+    - layout: cards
+      left:  pre.@pros                      # on a card, from the layout
+      right: {section: pre.@cons, style: "background: #fff1e6; border-radius: 16px; padding: 1em"}
+  ```
+
+  Use visual properties: `background`, `border`, `border-radius`, `box-shadow`, `padding`, `color`.
+  Properties that place or size the box (`display`, `position`, `width`, `height`, `grid-area`) fight the
+  grid. Give padding in `em`: it follows the slide's fitted text size. Text, pages and terminals fit inside
+  the padding.
 - **Centring:** `center: [title]` centres a region's content both ways. Or centre with the grid alone: a
   title in the middle of `columns: 1fr auto 1fr`, with `.` either side (`. title .`). `auto` sizes a column
   to its content, so it suits a short title, not a paragraph.
@@ -288,7 +314,7 @@ or show it with `uv run ixia serve …` when it has terminals.
 |---|---|
 | `demo/` | the basics: sparse and dense slides, highlighted code, a table, diagrams, images, embedded pages, a code font, the `canvas` transition |
 | `fifo/` | Vivarium's FIFO material: a README as a slide, SVG drawings, a Mermaid diagram in Markdown, an animated page |
-| `layouts/` | layouts: columns, a centred title, regions with a diagram, an image and a terminal, zoomed text, section ids and text written in the deck |
+| `layouts/` | layouts: columns, a centred title, regions with a diagram, an image and a terminal, zoomed text, cards (region styles), section ids and text written in the deck |
 | `terminal/` | a live terminal of herdr-core on several slides, at several zooms (needs the terminal `demo`) |
 | `vivarium/` | Vivarium panels live, terminals, and layouts mixing them (needs Vivarium, mock-smarty and `demo`; see its README) |
 

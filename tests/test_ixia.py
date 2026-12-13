@@ -525,13 +525,71 @@ def test_zoomed_sections(tmp_path):
         ("[{layout: 'a b', a: {section: i, zoom: 2}}]", "`i` is an image"),
         ("[{layout: 'a b', a: {section: t.@pros, size: 2}}]", "unknown keys: size"),
         ("[{layout: 'a b', a: {section: t.@nope, zoom: 2}}]", "region `a` `t.@nope`.*no section with the id @nope"),
-        ("[{layout: 'a b', a: {section: '', zoom: 2}}]", "`section:` must be a Markdown reference"),
+        ("[{layout: 'a b', a: {section: '', zoom: 2}}]", "`section:` must be a reference"),
     ],
 )
 def test_zoomed_section_errors(tmp_path, slides, message):
     write(tmp_path / "t.md", "## Pros <!-- @pros -->\n")
     write(tmp_path / "i.png", "")
     deck = write(tmp_path / "d.yaml", f"resources: {{t: t.md, i: i.png}}\nslides: {slides}\n")
+    with pytest.raises(BuildError, match=message):
+        build(deck, tmp_path / "out")
+
+
+def test_region_styles(tmp_path):
+    write(tmp_path / "t.md", "## Pros <!-- @pros -->\n\n- cheap\n\n## Cons <!-- @cons -->\n\n- slow\n")
+    write(tmp_path / "i.png", "png")
+    deck = write(
+        tmp_path / "d.yaml",
+        """
+resources: {t: t.md, i: i.png, shell: {terminal: demo}}
+styles:
+  card: "background: #eef3ff;  border-radius: 16px; padding: 1em;"
+layouts:
+  cards:
+    areas: a b c
+    style: {a: card, b: "background: #fee"}
+slides:
+  - layout: cards
+    a: t.@pros
+    b: t.@cons
+    c: i
+  - layout: cards
+    a: {section: t.@pros, style: "background: #efe"}
+    b: {text: "## Note", style: card}
+    c: {section: shell, style: card}
+""",
+    )
+    build(deck, tmp_path / "out")
+    first, second = slides_of(tmp_path / "out")["slides"]
+    a, b, c = first["regions"]
+    assert a["style"] == "background: #eef3ff; border-radius: 16px; padding: 1em"  # tidied
+    assert b["style"] == "background: #fee"  # CSS written in place
+    assert "style" not in c
+    a, b, c = second["regions"]
+    assert a["style"] == "background: #efe"  # the slide's own replaces the layout's
+    assert b["style"].startswith("background: #eef3ff") and b["kind"] == "text"
+    assert c["kind"] == "terminal" and c["style"].startswith("background: #eef3ff")  # section: takes any reference
+
+
+@pytest.mark.parametrize(
+    "deck_text, message",
+    [
+        ("styles: [a]\nslides: [t]", "`styles:` must give each style a name"),
+        ("styles: {card: 'a {color: red}'}\nslides: [t]", "CSS declarations only"),
+        ("styles: {card: ''}\nslides: [t]", "style `card`: must be CSS"),
+        ("layouts: {x: {areas: a b, style: {c: 'color: red'}}}\nslides: [t]", "`style:` names `c`, which isn't a region"),
+        ("layouts: {x: {areas: a b, style: {a: cardd}}}\nslides: [t]", "no style `cardd`"),
+        ("slides: [{layout: 'a b', a: {section: t, style: nope}}]", "no style `nope`"),
+        ("slides: [{text: '# A', style: 'color: red'}]", "`style` is for a layout region"),
+        ("slides: [{section: t, style: 'color: red'}]", "`style` is for a layout region"),
+        ("slides: [{layout: 'a b', a: {section: i, zoom: 2}}]", "`i` is an image"),
+    ],
+)
+def test_region_style_errors(tmp_path, deck_text, message):
+    write(tmp_path / "t.md", "## A\n")
+    write(tmp_path / "i.png", "")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md, i: i.png}\n" + deck_text + "\n")
     with pytest.raises(BuildError, match=message):
         build(deck, tmp_path / "out")
 

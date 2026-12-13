@@ -253,6 +253,12 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   in Obsidian, unlike Pandoc's `{#why}`. Missing and duplicate ids are build errors. Heading references stay.
   `{text: "...", zoom: …}` holds Markdown in the deck file, for a slide or a region. `{section: talk.@pros, zoom: 1.5}` gives a
   section from a file a zoom. `zoom` on text works only in a region, relative to the slide's shared text size.
+- **Region styles:** `styles:` names CSS declarations (no `{ } <`). A layout's `style:` gives regions a
+  style's name or CSS, and a slide's `{section: …, style: …}` or `{text: …, style: …}` replaces it for that
+  region. The CSS goes into the region's `style` attribute. The player measures inside the padding (the
+  text fit, and pages and terminals sized to the space inside it). A region's font size is `--base`, so `em`
+  padding follows the fitted text. `section:` now takes any reference, so an image, page or terminal can be
+  styled too.
 - **Mermaid 12.4.1** is bundled (MIT, 5.7 MB) and copied only into decks that have diagrams.
 - **The package name:** `ixia` is taken on PyPI, so publishing would need another distribution name (the
   command can stay `ixia`).

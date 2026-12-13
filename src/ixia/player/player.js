@@ -87,6 +87,7 @@
         if (r.kind === "text" && r.zoom) part.content.style.fontSize = "calc(var(--base) * " + r.zoom + ")";
         part.region = el("div", "region region-" + r.kind + (r.center ? " center" : ""));
         part.region.style.gridArea = r.name;
+        if (r.style) part.region.style.cssText += ";" + r.style;  // the deck's CSS for this region's box
         part.region.appendChild(part.content);
         grid.appendChild(part.region);
         return part;
@@ -140,6 +141,15 @@
   // size: the largest within the deck's limits at which all of them fit; text that doesn't fit even at the
   // smallest size scrolls in its region. Pages and terminals fill their region (with a zoom, laid out
   // smaller and scaled up); images and diagrams are contained in theirs (CSS).
+  // The space inside a region's padding (a style may give it some).
+  function inner(region) {
+    const cs = getComputedStyle(region);
+    return {
+      w: region.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+      h: region.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom),
+    };
+  }
+
   function layoutRegions(s, a) {
     s.content.style.width = a.w + "px";
     s.content.style.height = a.h + "px";
@@ -150,9 +160,11 @@
         s.content.style.setProperty("--base", px + "px");
         const g = s.content;
         if (g.scrollHeight > g.clientHeight + 1 || g.scrollWidth > g.clientWidth + 1) return false;
-        // the text block itself, not the region's scroll size (a region in an `auto` row reports a little more)
+        // the text block itself, not the region's scroll size (a region in an `auto` row reports a little more),
+        // within the region's padding (which, in em, changes with the size tried)
         return texts.every(function (p) {
-          return p.content.offsetHeight <= p.region.clientHeight + 1 && p.content.scrollWidth <= p.region.clientWidth + 1;
+          const room = inner(p.region);
+          return p.content.offsetHeight <= room.h + 1 && p.content.scrollWidth <= room.w + 1;
         });
       };
       let low = (data.scale.min / 100) * window.innerHeight, high = (data.scale.max / 100) * window.innerHeight;
@@ -168,7 +180,7 @@
     }
     s.parts.forEach(function (p) {
       if (p.kind !== "page" && p.kind !== "terminal") return;
-      const w = p.region.clientWidth, h = p.region.clientHeight;
+      const room = inner(p.region), w = room.w, h = room.h;
       p.content.style.width = w / p.zoom + "px";
       p.content.style.height = h / p.zoom + "px";
       p.content.style.transform = p.zoom === 1 ? "" : "scale(" + p.zoom + ")";
