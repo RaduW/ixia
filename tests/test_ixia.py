@@ -191,6 +191,8 @@ def test_build(deck, tmp_path):
     out = tmp_path / "out"
     result = build(deck, out, user_config=None)
     assert result.slides == 6
+    assert (out / "icon.svg").read_text().startswith("<svg")  # the tab's icon: an ixia flower
+    assert '<link rel="icon" href="icon.svg"' in (out / "index.html").read_text()
     data = slides_of(out)
     assert data["title"] == "Test"
     assert data["scale"] == {"min": 3.0, "max": 8.0}

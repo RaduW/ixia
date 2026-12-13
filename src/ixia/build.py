@@ -285,7 +285,7 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
     (out_dir / "slides.js").write_text(
         "window.IXIA = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8"
     )
-    for name in ("player.js", "player.css"):
+    for name in ("player.js", "player.css", "icon.svg"):
         (out_dir / name).write_text((player / name).read_text(encoding="utf-8"), encoding="utf-8")
     mermaid_script = ""
     if uses_mermaid:
