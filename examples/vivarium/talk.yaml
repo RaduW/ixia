@@ -40,30 +40,35 @@ slides:
   - whole    # the whole study, at Vivarium's own size
   - shell    # back in the shell, as it is now
 
-  # Layouts: several things on one slide
-  - notes.## Layouts
+  # Layouts: several things on one slide. Sections by id (`## What we send <!-- #send -->` in layouts.md),
+  # so rewording a heading doesn't break the deck.
+  - notes#layouts
   - layout: console-notes
     shell: shell
-    notes: notes.## Try it in the shell
+    notes: notes#shell-notes
   - layout: title-two
-    top:   notes.## Testing against mock-smarty
-    left:  notes.## What we send
-    right: notes.## What we check
+    top:   notes#testing
+    left:  notes#send
+    right: notes#check
   - layout:                   # drawn in the slide: a Vivarium panel with notes beside it
       areas: events notes
       columns: 3fr 2fr
     events: events
-    notes:  notes.## Events as they happen
+    notes:  notes#events-notes
   - layout:                   # a title centred above three columns
       areas: |
         title   title title
         request event check
       rows: auto 1fr
       center: [title]
-    title:   notes.## One study, many views
-    request: notes.## Request
-    event:   notes.## Event
-    check:   notes.## Check
+    title:                    # text written here, 1.2× the size of the columns' text
+      text: |
+        ## One study, many views
+        Three steps, each shown live in Vivarium.
+      zoom: 1.2
+    request: notes#request
+    event:   notes#event
+    check:   notes#check-step
   - layout:                   # the shell beside Vivarium's events: run something, watch it arrive
       areas: shell events
     shell:  shell
