@@ -1,8 +1,8 @@
 # Ixia
 
-Slides from Markdown sections, images, Mermaid diagrams and HTML pages. Each slide is **scaled to fill the
-screen**: few words come out large, many words come out small. See [docs/ixia-plan.md](docs/ixia-plan.md) for
-the ideas behind it.
+Slides from Markdown sections, images, Mermaid diagrams and HTML pages, plus live web apps and live
+terminals, alone or side by side in **layouts**. Each slide is **scaled to fill the screen**: few words come
+out large, many words come out small. See [docs/ixia-plan.md](docs/ixia-plan.md) for the ideas behind it.
 
 ## The name
 
@@ -18,9 +18,12 @@ uv run ixia build talk.yaml -o out/    # or a folder of your choice
 uv run ixia serve talk.yaml            # build, then show it from a local server (terminal slides need this)
 ```
 
+Both take `--config <file>` for another user config (default `~/.config/ixia/config.yaml`).
+
 Open `index.html` in the presentation folder: straight from disk, or served (`python -m http.server`). It
 needs no internet. A deck with **terminal slides** is shown with `ixia serve` instead: it builds the deck, serves
-it on http://127.0.0.1:7700/ (`--port`), opens the browser (`--no-open`: not) and connects the terminals.
+it on http://127.0.0.1:7700/ (`--port`; `--port 0` takes any free port), opens the browser (`--no-open`: not)
+and connects the terminals. The browser tab shows an ixia flower as its icon.
 
 ## The deck file
 
@@ -42,7 +45,7 @@ layouts:                       # optional; regions for slides that show several 
   sides: {areas: left right}
 
 slides:                        # one resource per slide, in order
-  - pre#intro                  # a section by its id: `## Introduction <!-- #intro -->` in the file
+  - pre.@intro                 # a section by its id: `## Introduction <!-- @intro -->` in the file
   - pre.## Introduction        # a section by its heading: the heading and what's under it
   - pre.# First Chapter
   - pre.### Another Slide
@@ -71,10 +74,11 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
 ```
 
 - **A section** runs to the next heading of the same level or higher: `## A` includes its `###` parts.
-- **Section ids** keep a deck working when you reword a heading. Put `<!-- #intro -->` at the end of the
-  heading's line, or alone on the line below it, and refer to `pre#intro`. The comment is invisible when the
-  notes are rendered (Obsidian too). Ids are letters, digits, `-` and `_`. A missing id or one used twice in
-  a file stops the build, listing the ids there are. `pre.## Introduction` still works, comment or not.
+- **Section ids** keep a deck working when you reword a heading. Put `<!-- @intro -->` at the end of the
+  heading's line, or alone on the line below it, and refer to `pre.@intro`: the file, a dot, then `@` and the
+  id, just as `pre.## Introduction` is the file, a dot and a heading. The comment is invisible when the notes
+  are rendered (Obsidian too). Ids are letters, digits, `-` and `_`. A missing id or one used twice in a file
+  stops the build, listing the ids there are. `pre.## Introduction` still works, comment or not.
 - **Inline text:** `text:` holds Markdown written in the deck file, for a slide or a region that doesn't
   deserve a section of its own. Images in it are relative to the deck file.
 - **Headings match forgivingly:** case, spacing and trailing punctuation don't count, and the first match
@@ -137,14 +141,14 @@ slides:
   the space equally.
 - **The slide:** `layout:` is a name from `layouts:`, or a layout written in place. Every other key is a
   region of it, so a misspelt name is an error. A region left out stays empty. A heading that holds `: `
-  needs quotes here (`right: "pre.## Lifecycle: the end"`); an id (`right: pre#end`) doesn't.
+  needs quotes here (`right: "pre.## Lifecycle: the end"`); an id (`right: pre.@end`) doesn't.
 - **Zoom on text:** a section from a file takes a `zoom` as `{section: …, zoom: …}`. It makes that region's
   text that much larger (or smaller) than the slide's other text, and the fitting allows for it.
-  `section:` takes any Markdown reference (`pre#pros`, `pre.## Pros`, or a whole file `pre`):
+  `section:` takes any Markdown reference (`pre.@pros`, `pre.## Pros`, or a whole file `pre`):
 
   ```yaml
-      left:  {section: pre#pros, zoom: 1.5}
-      right: {section: pre#cons, zoom: 0.8}
+      left:  {section: pre.@pros, zoom: 1.5}
+      right: {section: pre.@cons, zoom: 0.8}
   ```
 - **Text written in place** takes the same optional `zoom`:
 
@@ -172,7 +176,7 @@ slides:
 |---|---|
 | → Space PageDown `n`, click | next slide |
 | ← Backspace PageUp `p`, click on the left fifth | previous slide |
-| ↓ ↑ | scroll a slide that doesn't fit (they don't change slides) |
+| ↓ ↑, wheel or trackpad | scroll a slide that doesn't fit (they don't change slides) |
 | Home End | first / last slide |
 | a number, then Enter | jump to that slide |
 | `f` | full screen |
@@ -191,7 +195,8 @@ them; the corner then says so. **Esc** (or a click beside the page) gives the ke
 **Live pages** (`http://` or `https://`) are shown from where they are served, not copied, so the server
 must be running during the talk. A live page loads when its slide is shown and is unloaded when you move on (a
 browser opens only six connections to one server, and Vivarium keeps three open); a copied page loads one slide
-early and stays.
+early and stays. The same goes for a page in a layout region. Two Vivarium panels on one slide would need six
+connections at once, so put one Vivarium panel on a slide (next to text, an image or a terminal).
 Ixia can't add its key script to a live page: Esc, PageDown and PageUp come back to the slides only if the page
 sends them (`parent.postMessage({ixia: "key", key}, "*")`, as Vivarium does in embed mode); otherwise a click
 beside the page gives the keys back. **`zoom`** lays a page out that much smaller and shows it that much larger
@@ -243,8 +248,8 @@ slides:
   - big                               # again, as it is now; it kept running in between
 ```
 
-- A terminal slide is the whole slide: it can't be mixed with Markdown on the same slide, and `shell.## X`
-  is an error (a terminal has no headings).
+- A terminal fills its slide, or one region of a layout, next to text, a page or anything else (see
+  "Layouts"). `shell.## X` is an error: a terminal has no headings.
 - The same terminal can be on any number of slides, with or without a different `zoom` (0.25–4; above 1 gives
   fewer, larger columns).
 - `examples/terminal/` is a working deck that uses `demo`.
@@ -274,6 +279,19 @@ Ctrl+C stops it. `ixia build` alone works too, but opened from disk a terminal s
 - **A terminal that doesn't exist** shows `no terminal "demo"` on its slide; start it and show the slide again.
 - The server listens on 127.0.0.1 only and has no login: a terminal slide types into a real shell.
 
+## Examples
+
+Each folder in `examples/` holds a deck (`talk.yaml`). Build it with `uv run ixia build examples/<name>/talk.yaml`,
+or show it with `uv run ixia serve …` when it has terminals.
+
+| Folder | Shows |
+|---|---|
+| `demo/` | the basics: sparse and dense slides, highlighted code, a table, diagrams, images, embedded pages, a code font, the `canvas` transition |
+| `fifo/` | Vivarium's FIFO material: a README as a slide, SVG drawings, a Mermaid diagram in Markdown, an animated page |
+| `layouts/` | layouts: columns, a centred title, regions with a diagram, an image and a terminal, zoomed text, section ids and text written in the deck |
+| `terminal/` | a live terminal of herdr-core on several slides, at several zooms (needs the terminal `demo`) |
+| `vivarium/` | Vivarium panels live, terminals, and layouts mixing them (needs Vivarium, mock-smarty and `demo`; see its README) |
+
 ## Development
 
 ```sh
@@ -284,4 +302,4 @@ The player (`src/ixia/player/`) is plain HTML, CSS and JavaScript; `ixia serve` 
 asyncio server (`websockets`) for files and terminals. xterm.js 6.0.0 and its fit add-on (MIT) are bundled in
 `src/ixia/player/vendor/` and copied only into decks with terminal slides. Mermaid 12.4.1 is bundled in
 `src/ixia/player/vendor/` (MIT) and copied only into decks that use diagrams; Excalifont (OFL 1.1) in
-`src/ixia/player/fonts/`.
+`src/ixia/player/fonts/`. The tab icon, an ixia flower, is `src/ixia/player/icon.svg`.
