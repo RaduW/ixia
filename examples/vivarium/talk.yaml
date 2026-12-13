@@ -1,10 +1,12 @@
 # Vivarium shown live in the slides, one panel each, from the project study "presentation study" (in
-# mock-smarty's studies), with a live terminal of herdr-core ("demo") before and after them. See README.md here
+# mock-smarty's studies), with a live terminal of herdr-core ("demo") before and after them, then slides that
+# put several of these on one slide with layouts. See README.md here
 # for what must be running; the deck is shown with `uv run ixia serve examples/vivarium/talk.yaml`.
 title: Vivarium, live
 
 resources:
   title:    title.md
+  notes:    layouts.md
   events:   {url: "http://127.0.0.1:8090/?study=project:presentation%20study&panel=Events&embed=1", zoom: 1.4}
   story:    {url: "http://127.0.0.1:8090/?study=project:presentation%20study&panel=A%20claim%20is%20created&embed=1", zoom: 1.4}
   http:     {url: "http://127.0.0.1:8090/?study=project:presentation%20study&panel=Claims&embed=1", zoom: 1.4}
@@ -14,6 +16,15 @@ resources:
   whole:    "http://127.0.0.1:8090/?study=project:presentation%20study&embed=1"
   shell:    {terminal: demo, zoom: 1.2}
   shell-big: {terminal: demo, zoom: 1.5}
+
+layouts:
+  console-notes:              # the shell on the left two thirds, notes on the right third
+    areas: shell shell notes
+  title-two:                  # text at the top, two sections below it
+    areas: |
+      top   top
+      left  right
+    rows: auto 1fr
 
 slides:
   - title.# Start
@@ -28,6 +39,35 @@ slides:
   - bucket   # the files in a bucket, queried as a table
   - whole    # the whole study, at Vivarium's own size
   - shell    # back in the shell, as it is now
+
+  # Layouts: several things on one slide
+  - notes.## Layouts
+  - layout: console-notes
+    shell: shell
+    notes: notes.## Try it in the shell
+  - layout: title-two
+    top:   notes.## Testing against mock-smarty
+    left:  notes.## What we send
+    right: notes.## What we check
+  - layout:                   # drawn in the slide: a Vivarium panel with notes beside it
+      areas: events notes
+      columns: 3fr 2fr
+    events: events
+    notes:  notes.## Events as they happen
+  - layout:                   # a title centred above three columns
+      areas: |
+        title   title title
+        request event check
+      rows: auto 1fr
+      center: [title]
+    title:   notes.## One study, many views
+    request: notes.## Request
+    event:   notes.## Event
+    check:   notes.## Check
+  - layout:                   # the shell beside Vivarium's events: run something, watch it arrive
+      areas: shell events
+    shell:  shell
+    events: events
   - title.# The End
 
 transition: canvas

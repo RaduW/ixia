@@ -3,6 +3,11 @@
 Before and after them, a terminal slide shows a live shell (the herdr-core terminal `demo`, see "Terminal
 slides" in Ixia's README): twice before Vivarium (the second with larger text), once after.
 
+After them come slides with **layouts** (see "Layouts" in Ixia's README), with their text in `layouts.md`:
+the shell on two thirds with notes beside it, text over two columns, a Vivarium panel with notes, a title
+centred over three columns, and the shell beside Vivarium's events. Only one Vivarium panel is on any slide:
+each keeps three connections open, and a browser allows six per server.
+
 The slides after the shells show Vivarium (`~/dev/vivarium`) running, one panel each: the event list, a story,
 an HTTP request file, a Kafka message file, an SQL query and a bucket's files, then the whole layout. They come from the project
 study **presentation study** (`~/dev/mock-smarty/studies/presentation study.study`), which works against a
