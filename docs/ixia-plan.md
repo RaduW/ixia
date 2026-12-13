@@ -247,6 +247,12 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   tracks size themselves. Text that still doesn't fit scrolls in its region. Images and diagrams are
   contained in their region; pages and terminals fill theirs, with `zoom` as a transform. Rejected: nested
   row and column lists (awkward for spans and sizes) and only built-in layouts (too fixed).
+- **Section ids and inline text:** references by heading text broke when a heading was reworded and invited
+  typos. A section can carry an id, an HTML comment at the end of its heading line or alone on the line
+  below (`## Why queues <!-- #why -->`), referenced as `talk#why`. It's invisible when rendered, including
+  in Obsidian, unlike Pandoc's `{#why}`. Missing and duplicate ids are build errors. Heading references stay.
+  `{text: "...", zoom: …}` holds Markdown in the deck file, for a slide or a region. `{section: talk#pros, zoom: 1.5}` gives a
+  section from a file a zoom. `zoom` on text works only in a region, relative to the slide's shared text size.
 - **Mermaid 12.4.1** is bundled (MIT, 5.7 MB) and copied only into decks that have diagrams.
 - **The package name:** `ixia` is taken on PyPI, so publishing would need another distribution name (the
   command can stay `ixia`).

@@ -42,13 +42,17 @@ layouts:                       # optional; regions for slides that show several 
   sides: {areas: left right}
 
 slides:                        # one resource per slide, in order
-  - pre.## Introduction        # a section: the heading and what's under it
+  - pre#intro                  # a section by its id: `## Introduction <!-- #intro -->` in the file
+  - pre.## Introduction        # a section by its heading: the heading and what's under it
   - pre.# First Chapter
   - pre.### Another Slide
   - pre                        # a whole Markdown file
   - img1                       # an image
   - dia1                       # a diagram
   - ani                        # an embedded page
+  - text: |                    # Markdown written right here
+      # Thank you
+      Questions?
   - layout: sides              # several things on one slide, one per region
     left:  pre.## Pros
     right: img1
@@ -67,6 +71,12 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
 ```
 
 - **A section** runs to the next heading of the same level or higher: `## A` includes its `###` parts.
+- **Section ids** keep a deck working when you reword a heading. Put `<!-- #intro -->` at the end of the
+  heading's line, or alone on the line below it, and refer to `pre#intro`. The comment is invisible when the
+  notes are rendered (Obsidian too). Ids are letters, digits, `-` and `_`. A missing id or one used twice in
+  a file stops the build, listing the ids there are. `pre.## Introduction` still works, comment or not.
+- **Inline text:** `text:` holds Markdown written in the deck file, for a slide or a region that doesn't
+  deserve a section of its own. Images in it are relative to the deck file.
 - **Headings match forgivingly:** case, spacing and trailing punctuation don't count, and the first match
   wins. If no heading of that level matches, one of another level is used, with a warning.
   `pre.Introduction` (no `#`) matches any level.
@@ -127,7 +137,24 @@ slides:
   the space equally.
 - **The slide:** `layout:` is a name from `layouts:`, or a layout written in place. Every other key is a
   region of it, so a misspelt name is an error. A region left out stays empty. A heading that holds `: `
-  needs quotes here (`right: "pre.## Lifecycle: the end"`).
+  needs quotes here (`right: "pre.## Lifecycle: the end"`); an id (`right: pre#end`) doesn't.
+- **Zoom on text:** a section from a file takes a `zoom` as `{section: …, zoom: …}`. It makes that region's
+  text that much larger (or smaller) than the slide's other text, and the fitting allows for it.
+  `section:` takes any Markdown reference (`pre#pros`, `pre.## Pros`, or a whole file `pre`):
+
+  ```yaml
+      left:  {section: pre#pros, zoom: 1.5}
+      right: {section: pre#cons, zoom: 0.8}
+  ```
+- **Text written in place** takes the same optional `zoom`:
+
+  ```yaml
+      title:
+        text: |
+          ## One study, many views
+          Three steps, each shown live in Vivarium.
+        zoom: 1.2
+  ```
 - **Centring:** `center: [title]` centres a region's content both ways. Or centre with the grid alone: a
   title in the middle of `columns: 1fr auto 1fr`, with `.` either side (`. title .`). `auto` sizes a column
   to its content, so it suits a short title, not a paragraph.

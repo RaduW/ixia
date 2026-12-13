@@ -13,7 +13,15 @@ from typing import Any
 
 from ixia import BuildError, __version__, config
 from ixia.assets import AssetStore, ImageFinder, svg_size
-from ixia.markdown import IMAGE_SUFFIXES, code_css, find_section, make_parser, render, strip_front_matter
+from ixia.markdown import (
+    IMAGE_SUFFIXES,
+    code_css,
+    find_section,
+    find_section_by_id,
+    make_parser,
+    render,
+    strip_front_matter,
+)
 
 MARKER = ".ixia-build"
 TERMINAL_VENDOR = ("xterm.js", "xterm.css", "addon-fit.js", "xterm.LICENSE")
@@ -59,6 +67,25 @@ class Resource:
 
 
 @dataclass
+class InlineText:
+    """Markdown written in the deck file: `{text: "## A title\\n…", zoom: 1.2}`."""
+
+    text: str
+    zoom: float | None = None  # in a layout region: this text's size against the slide's other text
+
+
+@dataclass
+class ZoomedSection:
+    """A Markdown reference with a zoom, for a layout region: `{section: talk#pros, zoom: 1.5}`."""
+
+    ref: str
+    zoom: float | None = None
+
+
+Reference = str | InlineText | ZoomedSection  # what a slide or a region shows
+
+
+@dataclass
 class Layout:
     """Regions of a slide, drawn as rows of names (CSS grid-template-areas); `.` is an empty cell."""
 
@@ -75,7 +102,7 @@ class Layout:
 @dataclass
 class LayoutSlide:
     layout: Layout
-    regions: dict[str, str]  # region name -> a slide reference, as a plain slide's
+    regions: dict[str, Reference]  # region name -> what it shows, as a plain slide would
     name: str | None  # the layout's name in `layouts:`, or None when drawn in the slide
 
 
@@ -84,7 +111,7 @@ class Deck:
     path: Path
     title: str
     resources: dict[str, Resource]
-    slides: list[str | LayoutSlide]
+    slides: list[Reference | LayoutSlide]
     settings: config.Settings
     layouts: dict[str, Layout] = field(default_factory=dict)
 
@@ -133,6 +160,18 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
     for n, entry in enumerate(raw_slides, 1):
         if isinstance(entry, dict) and "layout" in entry:
             slides.append(_layout_slide(entry, layouts, f"{path}: slide {n}"))
+            continue
+        if isinstance(entry, dict) and "text" in entry:
+            text = _inline_text(entry, f"{path}: slide {n}")
+            if text.zoom is not None:
+                raise BuildError(f"{path}: slide {n}: `zoom` on text is for a layout region (a text slide is fitted to the screen)")
+            slides.append(text)
+            continue
+        if isinstance(entry, dict) and "section" in entry:
+            section = _zoomed_section(entry, f"{path}: slide {n}")
+            if section.zoom is not None:
+                raise BuildError(f"{path}: slide {n}: `zoom` on a section is for a layout region (a text slide is fitted to the screen)")
+            slides.append(section.ref)
             continue
         if isinstance(entry, dict) and len(entry) == 1:
             # YAML reads `- pre.## Lifecycle: the end` as a mapping; a heading may well hold ": ".
@@ -229,13 +268,48 @@ def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], where: str)
             continue
         if key not in layout.regions:
             raise BuildError(f"{where}: `{key}` isn't a region of the layout ({', '.join(layout.regions)})")
+        if isinstance(ref, dict) and "text" in ref:
+            regions[key] = _inline_text(ref, f"{where}: region `{key}`")
+            continue
+        if isinstance(ref, dict) and "section" in ref:
+            regions[key] = _zoomed_section(ref, f"{where}: region `{key}`")
+            continue
         if not isinstance(ref, str) or not ref.strip():
             raise BuildError(
-                f"{where}: region `{key}` must be a reference such as `pre.## Introduction`, got {ref!r} "
-                "(quote a heading that holds `: `)"
+                f"{where}: region `{key}` must be a reference such as `pre#intro` or `pre.## Introduction`, "
+                f"`{{section: ..., zoom: ...}}` or `{{text: ...}}`; got {ref!r} (quote a heading that holds `: `)"
             )
         regions[key] = ref.strip()
     return LayoutSlide(layout, regions, name)
+
+
+def _inline_text(value: dict[str, Any], where: str) -> InlineText:
+    unknown = set(map(str, value)) - {"text", "zoom"}
+    if unknown:
+        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `text:`: zoom)")
+    text = value["text"]
+    if not isinstance(text, (str, int, float)) or isinstance(text, bool) or not str(text).strip():
+        raise BuildError(f"{where}: `text:` must hold Markdown, e.g. `text: \"## A title\"`")
+    return InlineText(str(text), _text_zoom(value.get("zoom"), where))
+
+
+def _zoomed_section(value: dict[str, Any], where: str) -> ZoomedSection:
+    unknown = set(map(str, value)) - {"section", "zoom"}
+    if unknown:
+        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `section:`: zoom)")
+    ref = value["section"]
+    if not isinstance(ref, str) or not ref.strip():
+        raise BuildError(f"{where}: `section:` must be a Markdown reference, e.g. `talk#pros` or `talk.## Pros`")
+    return ZoomedSection(ref.strip(), _text_zoom(value.get("zoom"), where))
+
+
+def _text_zoom(zoom: Any, where: str) -> float | None:
+    if zoom is None:
+        return None
+    low, high = ZOOM_RANGE
+    if isinstance(zoom, bool) or not isinstance(zoom, (int, float)) or not low <= zoom <= high:
+        raise BuildError(f"{where}: zoom must be a number from {low} to {high:g}, got {zoom!r}")
+    return float(zoom)
 
 
 def _resource(alias: str, value: Any, base: Path, path: Path) -> Resource:
@@ -279,6 +353,11 @@ def _resource(alias: str, value: Any, base: Path, path: Path) -> Resource:
     if zoom is not None and kind != "page":
         raise BuildError(f"{where}: zoom is only for pages (.html or an address)")
     return Resource(alias, file, kind, zoom=zoom)
+
+
+def _label(ref: Reference) -> str:
+    """A reference as error messages name it."""
+    return "text" if isinstance(ref, InlineText) else ref.ref if isinstance(ref, ZoomedSection) else ref
 
 
 def _family(name: str | None) -> str:
@@ -340,9 +419,37 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
             texts[resource.path] = strip_front_matter(raw)
         return texts[resource.path]
 
-    def part(entry: str, where: str) -> dict[str, Any]:
+    def part(entry: Reference, where: str) -> dict[str, Any]:
         """What a slide reference shows: a whole slide, or one region of a layout."""
         nonlocal uses_mermaid, uses_terminals
+        if isinstance(entry, ZoomedSection):
+            zoomed = part(entry.ref, where)
+            if zoomed["kind"] != "text":
+                raise BuildError(
+                    f"{where}: `section:` with a zoom is for Markdown; `{entry.ref}` is "
+                    f"{'an' if zoomed['kind'][0] in 'aeiou' else 'a'} {zoomed['kind']} "
+                    "(a page or terminal takes its zoom on its resource)"
+                )
+            if entry.zoom is not None:
+                zoomed["zoom"] = entry.zoom
+            return zoomed
+        if isinstance(entry, InlineText):
+            # images in it are relative to the deck file
+            content, mermaid = render(md, entry.text, images.resolver(deck.path))
+            uses_mermaid = uses_mermaid or mermaid
+            inline: dict[str, Any] = {"ref": "text", "kind": "text", "html": content}
+            if entry.zoom is not None:
+                inline["zoom"] = entry.zoom
+            return inline
+        alias, hash_mark, section_id = entry.partition("#")
+        if hash_mark and alias in deck.resources:  # `talk#why`: the section with that id
+            resource = deck.resources[alias]
+            if resource.kind != "markdown":
+                raise BuildError(f"{where}: `{alias}` is not a Markdown file, so it has no sections")
+            section = find_section_by_id(md, markdown_text(resource), section_id.strip(), where)
+            content, mermaid = render(md, section, images.resolver(resource.path))
+            uses_mermaid = uses_mermaid or mermaid
+            return {"ref": entry, "kind": "text", "html": content}
         if entry in deck.resources:
             alias, heading = entry, None
         else:
@@ -410,12 +517,16 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
             if layout.columns:
                 slide["columns"] = layout.columns
             slide["regions"] = [
-                {"name": name, **({"center": True} if name in layout.center else {}), **part(ref, f"{where}, region `{name}` `{ref}`")}
+                {
+                    "name": name,
+                    **({"center": True} if name in layout.center else {}),
+                    **part(ref, f"{where}, region `{name}` `{_label(ref)}`"),
+                }
                 for name, ref in entry.regions.items()
             ]
             slides.append(slide)
         else:
-            slides.append(part(entry, f"{deck.path}: slide {n} `{entry}`"))
+            slides.append(part(entry, f"{deck.path}: slide {n} `{_label(entry)}`"))
 
     player = package_files.files("ixia") / "player"
     data = {

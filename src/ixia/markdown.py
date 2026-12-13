@@ -170,6 +170,47 @@ def headings(md: MarkdownIt, text: str) -> list[Heading]:
     return found
 
 
+# A section's id, for references that survive a change of its heading's wording: an HTML comment at the end of
+# the heading's line, or alone on the line below it: `## Why queues <!-- #why -->`. Invisible when rendered.
+_ID_COMMENT = re.compile(r"<!--\s*#([A-Za-z0-9_][A-Za-z0-9_-]*)\s*-->")
+
+
+def section_ids(md: MarkdownIt, text: str, where: str) -> dict[str, Heading]:
+    """The sections that have an id, by id."""
+    lines = text.split("\n")
+    ids: dict[str, Heading] = {}
+    for h in headings(md, text):
+        found = _ID_COMMENT.search(lines[h.line])
+        below = lines[h.line + 1].strip() if h.line + 1 < len(lines) else ""
+        if found is None and (alone := _ID_COMMENT.fullmatch(below)):
+            found = alone
+        if found is None:
+            continue
+        if found.group(1) in ids:
+            raise BuildError(f"{where}: the id #{found.group(1)} is on two headings: “{ids[found.group(1)].text}” and “{h.text}”")
+        ids[found.group(1)] = h
+    return ids
+
+
+def find_section_by_id(md: MarkdownIt, text: str, section_id: str, where: str) -> str:
+    """The section whose heading carries `<!-- #section_id -->`, as find_section gives it."""
+    ids = section_ids(md, text, where)
+    if section_id not in ids:
+        known = ", ".join(f"#{i}" for i in list(ids)[:12]) or "none (add `<!-- #id -->` after a heading)"
+        raise BuildError(f"{where}: no section with the id #{section_id}. Ids in the file: {known}")
+    return _section(text, headings(md, text), ids[section_id])
+
+
+def _section(text: str, found: list[Heading], match: Heading) -> str:
+    lines = text.split("\n")
+    end = len(lines)
+    for h in found:
+        if h.line > match.line and h.level <= match.level:
+            end = h.line
+            break
+    return "\n".join(lines[match.line : end]).strip("\n") + "\n"
+
+
 def find_section(md: MarkdownIt, text: str, level: int | None, title: str, where: str) -> tuple[str, str | None]:
     """The heading and what's under it, up to the next heading of the same level or higher.
 
@@ -188,14 +229,7 @@ def find_section(md: MarkdownIt, text: str, level: int | None, title: str, where
         more = " …" if len(found) > 12 else ""
         hint = f" Headings in the file: {listed}{more}" if found else " The file has no headings."
         raise BuildError(f"{where}: heading not found: “{title}”.{hint}")
-
-    lines = text.split("\n")
-    end = len(lines)
-    for h in found:
-        if h.line > match.line and h.level <= match.level:
-            end = h.line
-            break
-    return "\n".join(lines[match.line : end]).strip("\n") + "\n", warning
+    return _section(text, found, match), warning
 
 
 def render(md: MarkdownIt, text: str, resolve_image: ImageResolver) -> tuple[str, bool]:

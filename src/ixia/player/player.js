@@ -83,6 +83,8 @@
       grid.style.gridTemplateColumns = spec.columns || "repeat(" + columns + ", minmax(0, 1fr))";
       const parts = spec.regions.map(function (r) {
         const part = makePart(r);
+        // text with a zoom: that much larger (or smaller) than the slide's other text
+        if (r.kind === "text" && r.zoom) part.content.style.fontSize = "calc(var(--base) * " + r.zoom + ")";
         part.region = el("div", "region region-" + r.kind + (r.center ? " center" : ""));
         part.region.style.gridArea = r.name;
         part.region.appendChild(part.content);
