@@ -1,5 +1,6 @@
 # Vivarium shown live in the slides, one panel each, from the project study "presentation study" (in
-# mock-smarty's studies). See README.md here for what must be running.
+# mock-smarty's studies), with a live terminal of herdr-core ("demo") before and after them. See README.md here
+# for what must be running; the deck is shown with `uv run ixia serve examples/vivarium/talk.yaml`.
 title: Vivarium, live
 
 resources:
@@ -11,9 +12,14 @@ resources:
   query:    {url: "http://127.0.0.1:8090/?study=project:presentation%20study&panel=Newest%20claims&embed=1", zoom: 1.4}
   bucket:   {url: "http://127.0.0.1:8090/?study=project:presentation%20study&panel=Claim%20documents&embed=1", zoom: 1.4}
   whole:    "http://127.0.0.1:8090/?study=project:presentation%20study&embed=1"
+  shell:    {terminal: demo, zoom: 1.2}
+  shell-big: {terminal: demo, zoom: 1.5}
 
 slides:
-  - title
+  - title.# Start
+  - title.# Vivarium, live
+  - shell      # a shell: start things, show what's running
+  - shell-big  # the same shell, larger text
   - events   # the live event list
   - story    # a story: text with steps that run
   - http     # an HTTP request file
@@ -21,5 +27,7 @@ slides:
   - query    # an SQL query on mock-smarty's database
   - bucket   # the files in a bucket, queried as a table
   - whole    # the whole study, at Vivarium's own size
+  - shell    # back in the shell, as it is now
+  - title.# The End
 
 transition: canvas
