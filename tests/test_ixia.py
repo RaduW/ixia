@@ -220,25 +220,34 @@ def test_no_mermaid_no_vendor(tmp_path):
     assert "mermaid" not in (tmp_path / "out/index.html").read_text()
 
 
-def test_excalifont_is_the_default_for_text_and_headings(tmp_path):
+def test_inter_is_the_default_for_text_and_headings(tmp_path):
     write(tmp_path / "t.md", "## A\n\nText.\n")
     deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\n")
     build(deck, tmp_path / "out")
     index = (tmp_path / "out/index.html").read_text()
-    font = tmp_path / "out/assets/fonts/Excalifont-Regular.woff2"
+    font = tmp_path / "out/assets/fonts/InterVariable.woff2"
     assert font.is_file() and font.read_bytes()[:4] == b"wOF2"
     assert list((tmp_path / "out/assets/fonts").iterdir()) == [font]  # copied once for both roles
     assert '--font-text: "ixia-text",' in index and '--font-headings: "ixia-headings",' in index
+    assert 'format("woff2"); font-weight: 100 900; }' in index  # a variable font: every weight is real
     assert '--font-code: ui-monospace,' in index
+
+
+def test_excalifont_by_name(tmp_path):
+    write(tmp_path / "t.md", "## A\n")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\nfonts: {text: excalifont, headings: Excalifont}\n")
+    build(deck, tmp_path / "out")
+    assert [f.name for f in (tmp_path / "out/assets/fonts").iterdir()] == ["Excalifont-Regular.woff2"]
+    assert "font-weight: 100 900" not in (tmp_path / "out/index.html").read_text()
 
 
 def test_an_empty_font_gives_the_system_font(tmp_path):
     write(tmp_path / "t.md", "## A\n")
-    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\nfonts: {text: null, headings: Inter}\n")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\nfonts: {text: null, headings: Lato}\n")
     build(deck, tmp_path / "out")
     index = (tmp_path / "out/index.html").read_text()
     assert "@font-face" not in index and not (tmp_path / "out/assets/fonts").exists()
-    assert "--font-text: system-ui," in index and '--font-headings: "Inter",' in index
+    assert "--font-text: system-ui," in index and '--font-headings: "Lato",' in index
 
 
 def test_live_pages_and_zoom(tmp_path):
@@ -337,6 +346,10 @@ def test_user_config_and_deck_override(tmp_path):
         ("resources: {t: t.md}\nslides: [t]\ntheme: dark\n", "unknown keys: theme"),
         ("resources: {t: t.md}\nslides: [t]\nfonts: {body: Inter}\n", "unknown font role"),
         ("resources: {t: t.md}\nslides: [t]\ntransition: wipe\n", "unknown transition `wipe`"),
+        ("resources: {t: t.md}\nslides: [t]\ntransition: {kind: wipe}\n", "unknown transition `wipe`"),
+        ("resources: {t: t.md}\nslides: [t]\ntransition: {speed: 0}\n", "speed must be a number from 0.1 to 10"),
+        ("resources: {t: t.md}\nslides: [t]\ntransition: {speed: fast}\n", "speed must be a number"),
+        ("resources: {t: t.md}\nslides: [t]\ntransition: {kind: fade, time: 2}\n", "unknown: time"),
         ('resources: {t: t.md, i: i.png}\nslides: [i.## A]\n', "not a Markdown file"),
         ("resources: {v: 'http://localhost:1/'}\nslides: [v.## A]\n", "is a live page, so it has no headings"),
         ("resources: {v: {url: 'http://x/', zoom: 9}}\nslides: [v]\n", "zoom must be a number from 0.25 to 4"),
@@ -665,3 +678,18 @@ def test_transition_default_user_config_and_deck(tmp_path):
     write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\ntransition: None\n")
     build(deck, tmp_path / "out", config)
     assert slides_of(tmp_path / "out")["transition"] == "none"
+    assert "transitionSpeed" not in slides_of(tmp_path / "out")
+
+
+def test_transition_speed(tmp_path):
+    write(tmp_path / "t.md", "## A\n")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\ntransition: {kind: canvas, speed: 0.5}\n")
+    build(deck, tmp_path / "out")
+    data = slides_of(tmp_path / "out")
+    assert (data["transition"], data["transitionSpeed"]) == ("canvas", 0.5)
+    # a speed in the user config stays when the deck names only the kind
+    config = write(tmp_path / "config.yaml", "transition: {speed: 2}\n")
+    write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\ntransition: fade\n")
+    build(deck, tmp_path / "out", config)
+    data = slides_of(tmp_path / "out")
+    assert (data["transition"], data["transitionSpeed"]) == ("fade", 2)

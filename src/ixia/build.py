@@ -125,6 +125,7 @@ class Result:
     out_dir: Path
     slides: int
     warnings: list[str] = field(default_factory=list)
+    inputs: set[Path] = field(default_factory=set)  # the files the build read: `ixia serve` rebuilds when one changes
 
 
 def load_deck(path: Path, user_config: Path | None) -> Deck:
@@ -422,7 +423,8 @@ def _font_css(settings: config.Settings, assets: AssetStore) -> str:
         if font is not None and font.file is not None:
             family = f"ixia-{role}"
             src = assets.add(font.file, "fonts")
-            lines.append(f'@font-face {{ font-family: "{family}"; src: url("{src}") format("{font.format}"); }}')
+            weights = f" font-weight: {font.weights};" if font.weights else ""
+            lines.append(f'@font-face {{ font-family: "{family}"; src: url("{src}") format("{font.format}");{weights} }}')
             stack = f'"{family}", {stack}'
         elif font is not None and font.name:
             stack = f'"{_family(font.name)}", {stack}'
@@ -583,6 +585,10 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
         "transition": deck.settings.transition,
         "slides": slides,
     }
+    if served:
+        data["reload"] = True  # `ixia serve` tells the page when the deck has been rebuilt
+    if deck.settings.transition_speed != 1:
+        data["transitionSpeed"] = deck.settings.transition_speed
     (out_dir / "slides.js").write_text(
         "window.IXIA = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8"
     )
@@ -613,4 +619,8 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
         .replace("{{TERMINAL}}", terminal_scripts)
     )
     (out_dir / "index.html").write_text(page, encoding="utf-8")
+    result.inputs = {deck_path.resolve(), *assets.sources}
+    result.inputs |= {r.path.resolve() for r in deck.resources.values() if r.path is not None}
+    if user_config is not None and user_config.is_file():
+        result.inputs.add(user_config.resolve())
     return result

@@ -15,7 +15,7 @@ talk carries a message. "iris" is used by too many projects so a relative of the
 ```sh
 uv run ixia build talk.yaml            # writes talk-slides/ next to the deck
 uv run ixia build talk.yaml -o out/    # or a folder of your choice
-uv run ixia serve talk.yaml            # build, then show it from a local server (terminal slides need this)
+uv run ixia serve talk.yaml            # build, show it from a local server, rebuild on every edit
 ```
 
 Both take `--config <file>` for another user config (default `~/.config/ixia/config.yaml`).
@@ -24,6 +24,12 @@ Open `index.html` in the presentation folder: straight from disk, or served (`py
 needs no internet. A deck with **terminal slides** is shown with `ixia serve` instead: it builds the deck, serves
 it on http://127.0.0.1:7700/ (`--port`; `--port 0` takes any free port), opens the browser (`--no-open`: not)
 and connects the terminals. The browser tab shows an ixia flower as its icon.
+
+**Editing while it's shown:** `ixia serve` watches the files the deck was built from: the deck file, its
+Markdown, images, diagrams, pages, fonts and the user config. Save one and the deck is built again and the
+open pages load it on the same slide; the timer keeps running. A deck that doesn't build (a misspelled
+heading, a YAML error) shows its error at the top of the page, over the last version, until it builds again;
+the terminal prints it too. So `ixia serve` is the way to work on a deck, terminals or not.
 
 ## The deck file
 
@@ -71,7 +77,8 @@ scale:                         # optional; the body text's size, in % of the scr
   min: 2.5%                    # denser slides scroll
   max: 8%                      # sparser slides stop growing
 
-transition: fade               # optional: none, fade (the default) or canvas
+transition: fade               # optional: none, fade (the default) or canvas;
+                               # with a speed: {kind: canvas, speed: 0.5} (half as fast; 2 is twice as fast)
 
 vault: ~/notes                 # optional; for ![[image]], when it isn't found above the note
 ```
@@ -99,9 +106,10 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
   moves a camera from one to the next,
   zooming straight in or out to the next slide's size (never out and back in). With the system's "reduce motion"
   setting, `canvas` becomes `fade`.
-- **Fonts:** by default text and headings are in **Excalifont**, Excalidraw's hand-drawn font (bundled,
-  [OFL 1.1](src/ixia/player/fonts/Excalifont.LICENSE)), and code in the system's monospace font. A role left
-  empty (`text:`) gets the system font.
+- **Fonts:** by default text and headings are in **Inter**, a neutral sans-serif (bundled, every weight,
+  [OFL 1.1](src/ixia/player/fonts/Inter.LICENSE)), and code in the system's monospace font. **Excalifont**,
+  Excalidraw's hand-drawn font, is bundled too ([OFL 1.1](src/ixia/player/fonts/Excalifont.LICENSE)): ask for
+  it by name (`text: Excalifont`, `headings: Excalifont`). A role left empty (`text:`) gets the system font.
 - **Settings for every deck** (`fonts`, `scale`, `vault`, `transition`) go in `~/.config/ixia/config.yaml`; the deck file
   overrides them.
 
@@ -327,5 +335,5 @@ uv run pytest
 The player (`src/ixia/player/`) is plain HTML, CSS and JavaScript; `ixia serve` (`src/ixia/serve.py`) is a small
 asyncio server (`websockets`) for files and terminals. xterm.js 6.0.0 and its fit add-on (MIT) are bundled in
 `src/ixia/player/vendor/` and copied only into decks with terminal slides. Mermaid 12.4.1 is bundled in
-`src/ixia/player/vendor/` (MIT) and copied only into decks that use diagrams; Excalifont (OFL 1.1) in
+`src/ixia/player/vendor/` (MIT) and copied only into decks that use diagrams; Inter and Excalifont (both OFL 1.1) in
 `src/ixia/player/fonts/`. The tab icon, an ixia flower, is `src/ixia/player/icon.svg`.

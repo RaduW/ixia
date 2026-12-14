@@ -4,6 +4,7 @@
 # heading doesn't break the deck; `talk.## Pros` would find it by its heading too. Short text is written here
 # with `text:`.
 title: Layouts
+transition: {kind: fade, speed: 0.8}  # kind: none, fade or canvas; speed: 2 is twice as fast, 0.5 half
 
 resources:
   talk:  talk.md

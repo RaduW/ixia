@@ -13,9 +13,9 @@ FONT_ROLES = ("text", "headings", "code", "terminal")
 FONT_FILE_SUFFIXES = {".woff2": "woff2", ".woff": "woff", ".ttf": "truetype", ".otf": "opentype"}
 SETTING_KEYS = ("fonts", "scale", "vault", "transition")
 TRANSITIONS = ("none", "fade", "canvas")
+SPEED_RANGE = (0.1, 10.0)  # transition speed: a multiplier on the built-in timings
 
-# Excalidraw's hand-drawn font, bundled with the player: the default for text and headings.
-BUILTIN_FONT = Path(__file__).parent / "player" / "fonts" / "Excalifont-Regular.woff2"
+_FONTS = Path(__file__).parent / "player" / "fonts"
 
 DEFAULT_SCALE_MIN = 2.5  # body text, in % of the screen height
 DEFAULT_SCALE_MAX = 8.0
@@ -27,6 +27,7 @@ class Font:
 
     name: str | None = None
     file: Path | None = None
+    weights: str | None = None  # a variable font's weight range, e.g. "100 900"
 
     @property
     def format(self) -> str:
@@ -34,9 +35,16 @@ class Font:
         return FONT_FILE_SUFFIXES[self.file.suffix.lower()]
 
 
+# Fonts bundled with the player, chosen by name in `fonts:` (any case).
+BUILTIN_FONTS = {
+    "inter": Font(file=_FONTS / "InterVariable.woff2", weights="100 900"),  # neutral sans-serif, every weight
+    "excalifont": Font(file=_FONTS / "Excalifont-Regular.woff2"),  # Excalidraw's hand-drawn font
+}
+
+
 def default_fonts() -> dict[str, Font]:
-    """Excalifont for text and headings; code in the system's monospace font."""
-    return {"text": Font(file=BUILTIN_FONT), "headings": Font(file=BUILTIN_FONT)}
+    """Inter for text and headings; code in the system's monospace font."""
+    return {"text": BUILTIN_FONTS["inter"], "headings": BUILTIN_FONTS["inter"]}
 
 
 @dataclass
@@ -46,6 +54,7 @@ class Settings:
     scale_max: float = DEFAULT_SCALE_MAX
     vault: Path | None = None
     transition: str = "fade"
+    transition_speed: float = 1.0  # 2: twice as fast, 0.5: half as fast
 
 
 def user_config_path() -> Path:
@@ -98,6 +107,8 @@ def apply_settings(settings: Settings, data: dict[str, Any], base_dir: Path, sou
                 if not path.is_file():
                     raise BuildError(f"{source}: font file for `{role}` not found: {path}")
                 settings.fonts[role] = Font(file=path)
+            elif value.lower() in BUILTIN_FONTS:
+                settings.fonts[role] = BUILTIN_FONTS[value.lower()]
             else:
                 settings.fonts[role] = Font(name=value)
 
@@ -114,10 +125,26 @@ def apply_settings(settings: Settings, data: dict[str, Any], base_dir: Path, sou
             settings.scale_max = parse_percent(scale["max"], f"{source}: scale.max")
 
     if "transition" in data and data["transition"] is not None:
-        transition = str(data["transition"]).strip().lower()
-        if transition not in TRANSITIONS:
-            raise BuildError(f"{source}: unknown transition `{data['transition']}` (use {', '.join(TRANSITIONS)})")
-        settings.transition = transition
+        # `transition: canvas`, or `transition: {kind: canvas, speed: 0.5}`; each sets only what it gives
+        value = data["transition"]
+        kind, speed = (value.get("kind"), value.get("speed")) if isinstance(value, dict) else (value, None)
+        if isinstance(value, dict):
+            unknown = set(map(str, value)) - {"kind", "speed"}
+            if unknown or not value:
+                raise BuildError(
+                    f"{source}: `transition` takes kind and/or speed, e.g. `{{kind: canvas, speed: 0.5}}`"
+                    + (f" (unknown: {', '.join(sorted(unknown))})" if unknown else "")
+                )
+        if kind is not None:
+            transition = str(kind).strip().lower()
+            if transition not in TRANSITIONS:
+                raise BuildError(f"{source}: unknown transition `{kind}` (use {', '.join(TRANSITIONS)})")
+            settings.transition = transition
+        if speed is not None:
+            low, high = SPEED_RANGE
+            if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not low <= speed <= high:
+                raise BuildError(f"{source}: transition speed must be a number from {low:g} to {high:g}, got {speed!r}")
+            settings.transition_speed = float(speed)
 
     if "vault" in data and data["vault"] is not None:
         vault = resolve_path(str(data["vault"]), base_dir)

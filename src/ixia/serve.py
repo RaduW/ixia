@@ -10,6 +10,10 @@ The protocol on the WebSocket:
   `{"input": "…"}` (keys, as the terminal emulator encodes them);
 - server → page: binary frames with the program's output, or text JSON `{"error": "…"}` (no such terminal,
   no `hc`) and `{"exit": code}` (the attach ended).
+
+While serving, the server watches the files the deck was built from. When one changes it builds the deck
+again and tells the open pages on `/reload`: `{"reload": true}` (they load the new version, on the same
+slide) or `{"error": "…"}` (the deck doesn't build; the pages keep showing the last version).
 """
 
 from __future__ import annotations
@@ -25,12 +29,13 @@ import signal
 import struct
 import subprocess
 import termios
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from http import HTTPStatus
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from websockets.asyncio.server import ServerConnection, serve
+from websockets.asyncio.server import ServerConnection, broadcast, serve
 from websockets.datastructures import Headers
 from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Request, Response
@@ -38,6 +43,64 @@ from websockets.http11 import Request, Response
 TERMINAL_PATH = "/terminal/"
 DETACH = b"\x1c"  # ctrl+\, which ends `hc attach` without touching the terminal
 HISTORY_LINES = 500  # scrollback `hc attach` shows first, so the slide shows what happened before
+RELOAD_PATH = "/reload"
+POLL_SECONDS = 0.4  # how often the watched files are looked at
+SETTLE_SECONDS = 0.15  # after a change, for an editor to finish writing
+
+
+@dataclass
+class Watch:
+    """Rebuilding while serving: `rebuild()` builds the deck again and returns the files to watch next
+    (raising when the deck doesn't build); `inputs` are the files the first build read."""
+
+    rebuild: Callable[[], set[Path]]
+    inputs: set[Path]
+    error: str | None = None  # why the last rebuild failed; told to pages that open meanwhile
+    pages: set[ServerConnection] = field(default_factory=set)
+
+
+def _stamps(files: set[Path]) -> dict[Path, tuple[int, int] | None]:
+    stamps: dict[Path, tuple[int, int] | None] = {}
+    for file in files:
+        try:
+            stat = file.stat()
+            stamps[file] = (stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            stamps[file] = None
+    return stamps
+
+
+async def _watch(watch: Watch) -> None:
+    seen = _stamps(watch.inputs)
+    while True:
+        await asyncio.sleep(POLL_SECONDS)
+        if _stamps(watch.inputs) == seen:
+            continue
+        await asyncio.sleep(SETTLE_SECONDS)
+        seen = _stamps(watch.inputs)
+        try:
+            inputs = await asyncio.to_thread(watch.rebuild)
+        except Exception as e:  # noqa: BLE001 - any failure is reported; serving goes on
+            watch.error = str(e) or type(e).__name__
+            broadcast(watch.pages, json.dumps({"error": watch.error}))
+            continue
+        watch.error = None
+        watch.inputs = inputs
+        seen = _stamps(inputs)
+        broadcast(watch.pages, json.dumps({"reload": True}))
+
+
+async def _follow(ws: ServerConnection, watch: Watch | None) -> None:
+    """A page listening for rebuilds."""
+    if watch is None:
+        return
+    watch.pages.add(ws)
+    try:
+        if watch.error:
+            await ws.send(json.dumps({"error": watch.error}))
+        await ws.wait_closed()
+    finally:
+        watch.pages.discard(ws)
 
 
 @dataclass
@@ -218,22 +281,29 @@ def _file_response(root: Path, path: str) -> Response:
     return Response(200, "OK", headers, body)
 
 
-async def run(out_dir: Path, host: str, port: int, terminals: Terminals, started=None) -> None:
-    """Serves `out_dir` until cancelled. `started(port)` is called once it listens."""
+async def run(
+    out_dir: Path, host: str, port: int, terminals: Terminals, started=None, watch: Watch | None = None
+) -> None:
+    """Serves `out_dir` until cancelled. `started(port)` is called once it listens. With `watch`, the deck
+    is built again when a file it was built from changes."""
     root = out_dir.resolve()
 
     def process_request(connection: ServerConnection, request: Request) -> Response | None:
         path = urlsplit(request.path).path
-        if path.startswith(TERMINAL_PATH) and request.headers.get("Upgrade", "").lower() == "websocket":
+        socket = path.startswith(TERMINAL_PATH) or path == RELOAD_PATH
+        if socket and request.headers.get("Upgrade", "").lower() == "websocket":
             return None  # the WebSocket handshake goes on
-        if path.startswith(TERMINAL_PATH):
-            return connection.respond(HTTPStatus.UPGRADE_REQUIRED, "A terminal is reached by a WebSocket.\n")
+        if socket:
+            return connection.respond(HTTPStatus.UPGRADE_REQUIRED, "This is reached by a WebSocket.\n")
         return _file_response(root, path)
 
     async def handler(ws: ServerConnection) -> None:
-        name = unquote(urlsplit(ws.request.path).path[len(TERMINAL_PATH):])
+        path = urlsplit(ws.request.path).path
         with contextlib.suppress(ConnectionClosed):
-            await _attach(ws, name, terminals)
+            if path == RELOAD_PATH:
+                await _follow(ws, watch)
+            else:
+                await _attach(ws, unquote(path[len(TERMINAL_PATH):]), terminals)
 
     # close_timeout: stopping doesn't wait long for clients that keep a closed connection open
     async with serve(
@@ -242,4 +312,6 @@ async def run(out_dir: Path, host: str, port: int, terminals: Terminals, started
         bound = server.sockets[0].getsockname()[1]
         if started is not None:
             started(bound)
+        if watch is not None:
+            await _watch(watch)
         await asyncio.Future()

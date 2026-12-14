@@ -1,6 +1,7 @@
 # The FIFO between Mycelium and Vivarium, from Vivarium's presentation material.
 # Copied from ~/dev/vivarium/docs/presentation (the .d2 and .excalidraw sources too).
 title: The FIFO between Mycelium and Vivarium
+transition: {kind: fade, speed: 1}  # kind: none, fade or canvas; speed: 2 is twice as fast, 0.5 half
 
 resources:
   readme:    README.md

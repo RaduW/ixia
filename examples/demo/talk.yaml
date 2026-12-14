@@ -26,4 +26,4 @@ slides:
 fonts:
   code: JetBrains Mono
 
-transition: canvas   # none, fade or canvas
+transition: {kind: canvas, speed: 1}  # kind: none, fade or canvas; speed: 2 is twice as fast, 0.5 half

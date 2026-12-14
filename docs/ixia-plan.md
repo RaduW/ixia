@@ -100,8 +100,8 @@ fonts:
 - A **font name** is used as is, with a sensible fallback, so it works only where the font is installed.
 - A **font file** (`.woff2`, `.woff`, `.ttf`, `.otf`), relative to the deck file, is copied into the
   presentation, so the talk looks the same on any machine and without internet.
-- Any role left out uses the default: Excalifont (Excalidraw's hand-drawn font, bundled) for text and
-  headings, the system's monospace font for code. An empty role (`text:` or `text: null`) gives the system font.
+- Any role left out uses the default: Inter (bundled) for text and headings, the system's monospace font
+  for code. The bundled fonts are also chosen by name: `Inter`, `Excalifont`. An empty role (`text:` or `text: null`) gives the system font.
 
 ### Limits of scaling
 
@@ -176,6 +176,15 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
 
 ## 6. Decided while building
 
+- **Rebuild on save (`ixia serve`):** the build returns the files it read (the deck, the user config, every
+  local resource, and each file copied into `assets/`, page files included). The server looks at their
+  modification times and sizes every 0.4 s; on a change it waits 0.15 s for the editor to finish, builds
+  into `.next.<out>` beside the shown folder and swaps it in, so a failed build leaves the last version
+  served. Pages built for serving listen on the `/reload` WebSocket: `{"reload": true}` reloads (the address
+  keeps the slide, sessionStorage the timer); `{"error": …}` shows a banner over the last version, and pages
+  opened meanwhile are told too. After the server goes away and comes back, the page reloads. Polling, not
+  file-system events: no new dependency, and a deck is a few dozen files.
+
 - **Markdown is rendered at build time** (markdown-it-py: CommonMark with tables and strikethrough, raw HTML
   allowed). Code blocks that name their language are highlighted at build time too, with Pygments
   (its `default` colours), so the page needs no highlighting script. The browser only draws Mermaid diagrams
@@ -199,7 +208,9 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   (they never change slides); Home, End; a number and Enter jumps; `f` full screen. A click moves on; a click on the left
   fifth goes back. The slide number is kept in the address (`#5`).
 - **Transitions** (`transition:` in the deck or the user config): `none`, `fade` (250 ms crossfade, the
-  default) and `canvas`. The player is built on the canvas in every mode: the slides lie side by side at
+  default) and `canvas`. `transition: {kind: …, speed: …}` adds a speed (0.1 to 10) that divides every
+  timing (fade, flight, scrolling within a slide); each form sets only what it gives, so a speed in the user
+  config stays when a deck names only the kind. The player is built on the canvas in every mode: the slides lie side by side at
   their natural size, each to the right of the previous one, and a camera (a point and a scale) picks what
   the screen shows. Each slide sits in the middle of its page (the area the screen covers at the slide's
   own scale), and neighbouring pages are half a page apart, so a transition passes over empty space.
@@ -212,10 +223,14 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   one ÷ the slides seen from slide 2 to the current one. It survives a reload of the tab; `t` restarts it.
 - **The output folder** is emptied and rebuilt on every build, but only if an earlier build made it (it holds
   `.ixia-build`); any other non-empty folder is left alone, with an error.
-- **The default font** is Excalifont, Excalidraw's hand-drawn font (OFL 1.1), so slides look like the
-  Excalidraw drawings they replace; Mermaid labels take it too. Excalidraw ships it in pieces by alphabet;
-  the bundled file (30 KB) joins the Latin ones (Romanian and German letters included, no Greek or Cyrillic).
-  It has one weight: bold is thickened by the browser. Code keeps a monospace font.
+- **The default font** is Inter (OFL 1.1), a neutral sans-serif, chosen over the earlier hand-drawn default
+  so slides look conventional. The bundled file is the variable font (350 KB, every weight from 100 to 900,
+  declared as a range so bold is real; Latin, Greek and Cyrillic); italics are slanted by the browser.
+  Mermaid labels take it too. Code keeps a monospace font.
+- **Excalifont,** Excalidraw's hand-drawn font (OFL 1.1, the default until December 2026), stays bundled and
+  is chosen by name (`text: Excalifont`). Excalidraw ships it in pieces by alphabet; the bundled file (30 KB)
+  joins the Latin ones (Romanian and German letters included, no Greek or Cyrillic). It has one weight: bold
+  is thickened by the browser.
 - **Live pages:** a resource can be an `http(s)://` address, shown in the slide's iframe from where it is
   served (nothing copied; the server must run during the talk). A resource can also be a mapping,
   `{url or file: …, zoom: 1.5}`: the page is laid out on the slide area ÷ zoom and the camera scales it up,

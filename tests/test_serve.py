@@ -12,7 +12,9 @@ from pathlib import Path
 import pytest
 from websockets.sync.client import connect
 
-from ixia.serve import Terminals, run
+from ixia.build import build
+from ixia.cli import _rebuild
+from ixia.serve import Terminals, Watch, run
 
 # A stand-in for `hc attach <name>`: says its size and name, then echoes lines until "bye".
 ECHO = (
@@ -26,7 +28,7 @@ ECHO = (
 
 
 class Server:
-    def __init__(self, root: Path, terminals: Terminals):
+    def __init__(self, root: Path, terminals: Terminals, watch: Watch | None = None):
         self.port = 0
         self.loop = asyncio.new_event_loop()
         started = threading.Event()
@@ -39,7 +41,7 @@ class Server:
 
         def main() -> None:
             asyncio.set_event_loop(self.loop)
-            self.task = self.loop.create_task(run(root, "127.0.0.1", 0, terminals, ready))
+            self.task = self.loop.create_task(run(root, "127.0.0.1", 0, terminals, ready, watch))
             try:
                 self.loop.run_until_complete(self.task)
             except asyncio.CancelledError:
@@ -168,5 +170,44 @@ def test_closing_the_slide_ends_the_attach(site, tmp_path):
         while not marker.exists() and time.monotonic() < deadline:
             time.sleep(0.1)
         assert marker.read_text() == "term"
+    finally:
+        server.stop()
+
+
+def test_a_changed_deck_is_rebuilt_and_pages_told(tmp_path):
+    (tmp_path / "t.md").write_text("## One\n\nfirst words\n")
+    deck = tmp_path / "d.yaml"
+    deck.write_text("resources: {t: t.md}\nslides: [t.## One]\n")
+    out, config = tmp_path / "d-slides", tmp_path / "no-config.yaml"
+    result = build(deck, out, config, served=True)
+    assert json.loads((out / "slides.js").read_text()[len("window.IXIA = "):-2])["reload"] is True
+    assert (tmp_path / "t.md").resolve() in result.inputs and deck.resolve() in result.inputs
+    server = Server(out, Terminals(check=None), Watch(lambda: _rebuild(deck, out, config), result.inputs))
+
+    def slides_js() -> str:
+        with urllib.request.urlopen(server.url("/slides.js")) as answer:
+            return answer.read().decode()
+
+    try:
+        with connect(f"ws://127.0.0.1:{server.port}/reload", open_timeout=10) as page:
+            (tmp_path / "t.md").write_text("## One\n\nsecond words\n")
+            assert json.loads(page.recv(timeout=10)) == {"reload": True}
+            assert "second words" in slides_js()
+
+            deck.write_text("resources: {t: t.md}\nslides: [t.## Missing]\n")  # doesn't build
+            message = json.loads(page.recv(timeout=10))
+            assert "Missing" in message["error"]
+            assert "second words" in slides_js()  # the last version is still served
+            with connect(f"ws://127.0.0.1:{server.port}/reload", open_timeout=10) as late:
+                assert "Missing" in json.loads(late.recv(timeout=10))["error"]  # a page opened meanwhile hears it
+
+            (tmp_path / "u.md").write_text("## Two\n\nthird words\n")  # a new file, not watched yet
+            deck.write_text("resources: {t: t.md, u: u.md}\nslides: [t.## One, u]\n")
+            assert json.loads(page.recv(timeout=10)) == {"reload": True}
+            assert "third words" in slides_js()
+            (tmp_path / "u.md").write_text("## Two\n\nfourth words\n")  # now watched too
+            assert json.loads(page.recv(timeout=10)) == {"reload": True}
+            assert "fourth words" in slides_js()
+        assert sorted(p.name for p in tmp_path.iterdir() if p.is_dir()) == ["d-slides"]  # no staging left
     finally:
         server.stop()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import shutil
 import sys
 import webbrowser
 from pathlib import Path
@@ -56,23 +57,49 @@ def main(argv: list[str] | None = None) -> int:
     index = (result.out_dir / "index.html").resolve()
     print(f"{result.slides} slides → {index}")
     if served:
-        return _serve(result.out_dir, args.port, open_browser=not args.no_open)
+        rebuild = lambda: _rebuild(deck, result.out_dir, args.config or user_config_path())  # noqa: E731
+        return _serve(result.out_dir, args.port, open_browser=not args.no_open, rebuild=rebuild, inputs=result.inputs)
     return 0
 
 
-def _serve(out_dir: Path, port: int, open_browser: bool) -> int:
-    from ixia.serve import Terminals, run
+def _rebuild(deck: Path, out: Path, config: Path) -> set[Path]:
+    """Builds the deck again beside the shown one, then swaps it in: a deck that doesn't build leaves the
+    last version showing. Returns the files to watch."""
+    from time import strftime
+
+    staging, old = out.with_name(f".next.{out.name}"), out.with_name(f".old.{out.name}")
+    for folder in (staging, old):
+        if folder.exists():
+            shutil.rmtree(folder)
+    try:
+        result = build(deck, staging, config, served=True)
+    except BaseException as e:
+        shutil.rmtree(staging, ignore_errors=True)
+        print(f"{strftime('%H:%M:%S')} ixia: {e} (still showing the last version)", file=sys.stderr, flush=True)
+        raise
+    out.rename(old)
+    staging.rename(out)
+    shutil.rmtree(old, ignore_errors=True)
+    for warning in result.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    print(f"{strftime('%H:%M:%S')} rebuilt: {result.slides} slides", flush=True)
+    return result.inputs
+
+
+def _serve(out_dir: Path, port: int, open_browser: bool, rebuild=None, inputs: set[Path] | None = None) -> int:
+    from ixia.serve import Terminals, Watch, run
 
     host = "127.0.0.1"  # only this machine: a terminal slide types into a real shell
 
     def started(bound: int) -> None:
         url = f"http://{host}:{bound}/"
-        print(f"showing at {url} (ctrl+c stops)", flush=True)
+        print(f"showing at {url} (ctrl+c stops; edits to the deck show at once)", flush=True)
         if open_browser:
             webbrowser.open(url)
 
     try:
-        asyncio.run(run(out_dir, host, port, Terminals(), started))
+        watch = Watch(rebuild, inputs or set()) if rebuild is not None else None
+        asyncio.run(run(out_dir, host, port, Terminals(), started, watch))
     except KeyboardInterrupt:
         return 0
     except OSError as e:

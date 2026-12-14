@@ -20,7 +20,8 @@
   let typedTimer = 0;
 
   const MARGIN_X = 0.04, MARGIN_Y = 0.05;  // of the screen, on each side
-  const FADE_MS = 250, FLY_MS = 1100, FLY_FAR_MS = 1500, PAN_MS = 250;
+  const SPEED = data.transitionSpeed || 1;  // the deck's `transition: {speed: …}`: 2 is twice as fast
+  const FADE_MS = 250 / SPEED, FLY_MS = 1100 / SPEED, FLY_FAR_MS = 1500 / SPEED, PAN_MS = 250 / SPEED;
   const GAP = 0.5;  // empty space between the pages of neighbouring slides, in pages
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -671,10 +672,37 @@
     resizeTimer = setTimeout(relayout, 50);
   });
 
+  // ---- Rebuilt by `ixia serve` ----
+  // The server builds the deck again when a file of it changes, and says so here: the page loads the new
+  // version (the address keeps the slide, sessionStorage the timer). A deck that doesn't build shows its
+  // error over the last version until it builds again.
+
+  function followRebuilds() {
+    if (!data.reload || !/^https?:$/.test(location.protocol)) return;
+    let banner = null, dropped = false;
+    function say(text) {
+      if (!banner) { banner = el("div", "rebuild-error"); document.body.appendChild(banner); }
+      banner.textContent = text;
+    }
+    function connect() {
+      const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/reload");
+      ws.onopen = function () { if (dropped) location.reload(); };  // the server came back: maybe a new deck
+      ws.onmessage = function (event) {
+        let message;
+        try { message = JSON.parse(event.data); } catch (e) { return; }
+        if (message.reload) location.reload();
+        else if (message.error) say("The deck doesn't build; still showing the last version.\n\n" + message.error);
+      };
+      ws.onclose = function () { dropped = true; setTimeout(connect, 1500); };
+    }
+    connect();
+  }
+
   // ---- Start ----
 
   document.title = data.title;
   show(fromHash());
+  followRebuilds();
 
   async function renderDiagrams() {
     const nodes = Array.from(document.querySelectorAll("pre.mermaid"));

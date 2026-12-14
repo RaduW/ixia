@@ -180,6 +180,14 @@ html, body {
 #more { left: 50%; transform: translateX(-50%); display: none; }
 body.overflows #more { display: block; }
 
+.rebuild-error {
+  position: fixed; left: 2vw; right: 2vw; top: 2vh; z-index: 10;
+  max-height: 60vh; overflow: auto; padding: 0.8em 1em;
+  background: #fff4f2; color: #b3261e; border: 1px solid #f1c4bd; border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  font: 15px/1.4 var(--font-code); white-space: pre-wrap;
+}
+
 .error { color: #b3261e; font-family: var(--font-code); white-space: pre-wrap; }
 
 /* Hidden until the slides are scaled (player.js adds .ready). */

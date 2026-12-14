@@ -19,4 +19,4 @@ slides:
   - shell2
   - shell3
   - talk.# The end
-transition: canvas
+transition: {kind: canvas, speed: 1}  # kind: none, fade or canvas; speed: 2 is twice as fast, 0.5 half

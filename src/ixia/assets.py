@@ -53,6 +53,7 @@ class AssetStore:
         self.out_dir = out_dir
         self._copied: dict[tuple[Path, str], PurePosixPath] = {}
         self._taken: set[str] = set()
+        self.sources: set[Path] = set()  # every file copied in, for `ixia serve` to watch
 
     def _target(self, folder: str, name: str) -> PurePosixPath:
         stem, suffix = os.path.splitext(name)
@@ -65,6 +66,7 @@ class AssetStore:
     def add(self, source: Path, folder: str) -> str:
         """Copy `source` into `assets/<folder>/` and return its URL, relative to index.html."""
         key = (source.resolve(), folder)
+        self.sources.add(key[0])
         if key not in self._copied:
             target = self._target(folder, source.name)
             destination = self.out_dir / target
@@ -82,6 +84,7 @@ class AssetStore:
         page_dir = self.out_dir / folder
         page_dir.mkdir(parents=True, exist_ok=True)
         html = source.read_text(encoding="utf-8", errors="replace")
+        self.sources.add(source.resolve())
         (page_dir / source.name).write_text(with_key_bridge(html), encoding="utf-8")
         for ref in sorted(set(_PAGE_REF.findall(html))):
             if _REMOTE.match(ref) or ref.startswith(("/", "//")):
@@ -92,6 +95,7 @@ class AssetStore:
                 continue
             file = source.parent / relative
             if file.is_file():
+                self.sources.add(file.resolve())
                 (page_dir / relative).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(file, page_dir / relative)
             elif file.is_dir():
