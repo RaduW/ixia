@@ -151,7 +151,8 @@ slides:
   left, `30%` part of the slide, and `auto` as much as the content needs. Left out, rows and columns share
   the space equally.
 - **The slide:** `layout:` is a name from `layouts:`, or a layout written in place. Every other key is a
-  region of it, so a misspelt name is an error. A region left out stays empty. A heading that holds `: `
+  region of it, so a misspelt name is an error. A region left out stays empty (with its style, if the
+  layout gives it one; see Styles). A heading that holds `: `
   needs quotes here (`right: "pre.## Lifecycle: the end"`); an id (`right: pre.@end`) doesn't.
 - **Zoom on text:** a section from a file takes a `zoom` as `{section: …, zoom: …}`. It makes that region's
   text that much larger (or smaller) than the slide's other text, and the fitting allows for it.
@@ -193,6 +194,17 @@ slides:
   Properties that place or size the box (`display`, `position`, `width`, `height`, `grid-area`) fight the
   grid. Give padding in `em`: it follows the slide's fitted text size. Text, pages and terminals fit inside
   the padding.
+
+  An empty region keeps its style: a region the slide leaves out is drawn as an empty box when the layout
+  styles it, and `{style: …}` with nothing else gives one slide an empty region with a style of its own:
+
+  ```yaml
+  - layout: cards
+    left:  pre.@pros                        # right not given: an empty card, from the layout
+  - layout: cards
+    left:  pre.@pros
+    right: {style: "background: #fff1e6; border-radius: 16px"}   # only a style: empty, in this colour
+  ```
 - **Centring:** `center: [title]` centres a region's content both ways. Or centre with the grid alone: a
   title in the middle of `columns: 1fr auto 1fr`, with `.` either side (`. title .`). `auto` sizes a column
   to its content, so it suits a short title, not a paragraph.
@@ -322,7 +334,7 @@ or show it with `uv run ixia serve …` when it has terminals.
 |---|---|
 | `demo/` | the basics: sparse and dense slides, highlighted code, a table, diagrams, images, embedded pages, a code font, the `canvas` transition |
 | `fifo/` | Vivarium's FIFO material: a README as a slide, SVG drawings, a Mermaid diagram in Markdown, an animated page |
-| `layouts/` | layouts: columns, a centred title, regions with a diagram, an image and a terminal, zoomed text, cards (region styles), section ids and text written in the deck |
+| `layouts/` | layouts: columns, a centred title, regions with a diagram, an image and a terminal, zoomed text, cards (region styles), empty regions and empty cards, section ids and text written in the deck |
 | `terminal/` | a live terminal of herdr-core on several slides, at several zooms (needs the terminal `demo`) |
 | `vivarium/` | Vivarium panels live, terminals, and layouts mixing them (needs Vivarium, mock-smarty and `demo`; see its README) |
 

@@ -85,6 +85,13 @@ class ZoomedSection:
     style: str | None = None  # CSS for the region, instead of the layout's
 
 
+@dataclass
+class EmptyRegion:
+    """A layout region with nothing in it but its own style: `{style: card}`."""
+
+    style: str
+
+
 Reference = str | InlineText | ZoomedSection  # what a slide or a region shows
 
 
@@ -106,7 +113,7 @@ class Layout:
 @dataclass
 class LayoutSlide:
     layout: Layout
-    regions: dict[str, Reference]  # region name -> what it shows, as a plain slide would
+    regions: dict[str, Reference | EmptyRegion]  # region name -> what it shows, as a plain slide would
     name: str | None  # the layout's name in `layouts:`, or None when drawn in the slide
 
 
@@ -295,7 +302,7 @@ def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], styles: dic
         layout = layouts[name]
     else:
         layout = _layout(value, styles, f"{where}: `layout:`")
-    regions: dict[str, str] = {}
+    regions: dict[str, Reference | EmptyRegion] = {}
     for key, ref in entry.items():
         key = str(key)
         if key == "layout":
@@ -308,10 +315,14 @@ def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], styles: dic
         if isinstance(ref, dict) and "section" in ref:
             regions[key] = _zoomed_section(ref, styles, f"{where}: region `{key}`")
             continue
+        if isinstance(ref, dict) and set(map(str, ref)) == {"style"}:
+            regions[key] = EmptyRegion(_resolve_style(ref["style"], styles, f"{where}: region `{key}`: `style`"))
+            continue
         if not isinstance(ref, str) or not ref.strip():
             raise BuildError(
                 f"{where}: region `{key}` must be a reference such as `pre.@intro` or `pre.## Introduction`, "
-                f"`{{section: ..., zoom: ..., style: ...}}` or `{{text: ...}}`; got {ref!r} (quote a heading that holds `: `)"
+                f"`{{section: ..., zoom: ..., style: ...}}`, `{{text: ...}}` or, for an empty region, `{{style: ...}}`; "
+                f"got {ref!r} (quote a heading that holds `: `)"
             )
         regions[key] = ref.strip()
     return LayoutSlide(layout, regions, name)
@@ -572,7 +583,15 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
                     **part(ref, f"{where}, region `{name}` `{_label(ref)}`"),
                     **_style_of(name, ref, layout),
                 }
+                if not isinstance(ref, EmptyRegion)
+                else {"name": name, "kind": "empty", "style": ref.style}
                 for name, ref in entry.regions.items()
+            ]
+            # a region the slide leaves out is drawn empty when the layout styles it, so its box shows
+            slide["regions"] += [
+                {"name": name, "kind": "empty", "style": layout.style[name]}
+                for name in layout.regions
+                if name not in entry.regions and name in layout.style
             ]
             slides.append(slide)
         else:

@@ -49,6 +49,8 @@
     } else if (spec.kind === "terminal") {
       content = el("div", "term-box");  // not "terminal": xterm.js uses that class itself
       content.dataset.terminal = spec.terminal;
+    } else if (spec.kind === "empty") {
+      content = el("div", "content");  // a region with only its style
     } else {
       content = el("div", "content");
       if (spec.kind === "image") {

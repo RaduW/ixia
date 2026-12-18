@@ -585,6 +585,36 @@ slides:
     assert c["kind"] == "terminal" and c["style"].startswith("background: #eef3ff")  # section: takes any reference
 
 
+def test_empty_styled_regions(tmp_path):
+    write(tmp_path / "t.md", "## A\n")
+    deck = write(
+        tmp_path / "d.yaml",
+        """
+resources: {t: t.md}
+styles: {card: "background: #eef3ff", warm: "background: #fff1e6"}
+layouts:
+  three: {areas: a b c d, style: {c: card, d: card}}
+slides:
+  - layout: three
+    a: t.## A
+  - layout: three
+    a: t.## A
+    b: {style: warm}
+    c: {style: "background: #000"}
+""",
+    )
+    build(deck, tmp_path / "out")
+    first, second = slides_of(tmp_path / "out")["slides"]
+    # left out: drawn empty only where the layout styles the region (b has no style: not drawn)
+    assert [(r["name"], r["kind"], r.get("style")) for r in first["regions"]] == [
+        ("a", "text", None), ("c", "empty", "background: #eef3ff"), ("d", "empty", "background: #eef3ff"),
+    ]
+    assert [(r["name"], r["kind"], r.get("style")) for r in second["regions"]] == [
+        ("a", "text", None), ("b", "empty", "background: #fff1e6"), ("c", "empty", "background: #000"),
+        ("d", "empty", "background: #eef3ff"),
+    ]
+
+
 @pytest.mark.parametrize(
     "deck_text, message",
     [
@@ -595,6 +625,8 @@ slides:
         ("layouts: {x: {areas: a b, style: {a: cardd}}}\nslides: [t]", "no style `cardd`"),
         ("slides: [{layout: 'a b', a: {section: t, style: nope}}]", "no style `nope`"),
         ("slides: [{text: '# A', style: 'color: red'}]", "`style` is for a layout region"),
+        ("slides: [{layout: 'a b', a: {style: nope}}]", "region `a`: `style`: no style `nope`"),
+        ("slides: [{layout: 'a b', a: {}}]", "for an empty region, `{style: ...}`"),
         ("slides: [{section: t, style: 'color: red'}]", "`style` is for a layout region"),
         ("slides: [{layout: 'a b', a: {section: i, zoom: 2}}]", "`i` is an image"),
     ],

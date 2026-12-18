@@ -32,6 +32,21 @@ layouts:
     center: [title]
   wide-left:                    # two columns, the left one twice as wide
     areas: left left right
+  quad:                         # a title over four regions
+    areas: |
+      title title
+      a     b
+      c     d
+    rows: auto 1fr 1fr
+    center: [title]
+  quad-cards:                   # the same, every region on a card, filled or not
+    areas: |
+      title title
+      a     b
+      c     d
+    rows: auto 1fr 1fr
+    center: [title]
+    style: {a: card, b: card, c: card, d: card}
 
 slides:
   - talk.@intro
@@ -100,6 +115,16 @@ slides:
     title: {text: "## A card of its own"}
     left:  talk.@in-short
     right: {section: talk.@petals, style: warm}
+  - layout: quad                # two of four regions filled; b and c left out: plain empty space
+    title: {text: "## Empty regions"}
+    a: talk.@pros
+    d: talk.@cons
+  - layout: quad-cards          # empty regions that keep their style
+    title: {text: "## Empty cards"}
+    a: talk.@pros
+    d: talk.@cons
+    c: {style: warm}            # only a style: an empty card in this slide's colour
+                                # b left out: an empty card, from the layout's style
   - text: |                     # a whole slide written here
       # Thank you
 

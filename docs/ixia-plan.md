@@ -273,7 +273,8 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   region. The CSS goes into the region's `style` attribute. The player measures inside the padding (the
   text fit, and pages and terminals sized to the space inside it). A region's font size is `--base`, so `em`
   padding follows the fitted text. `section:` now takes any reference, so an image, page or terminal can be
-  styled too.
+  styled too. A region with no content but a style is drawn empty (`kind: empty`): one the slide leaves
+  out when the layout styles it, or one given `{style: …}` alone; one with neither is not drawn.
 - **Mermaid 12.4.1** is bundled (MIT, 5.7 MB) and copied only into decks that have diagrams.
 - **The package name:** `ixia` is taken on PyPI, so publishing would need another distribution name (the
   command can stay `ixia`).
