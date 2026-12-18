@@ -180,6 +180,10 @@ html, body {
 #more { left: 50%; transform: translateX(-50%); display: none; }
 body.overflows #more { display: block; }
 
+/* Steps: what comes later keeps its space; it fades in when its step comes, and goes at once going back. */
+[data-ixia-step] { transition: opacity var(--step-ms, 200ms) ease; }
+.later { opacity: 0; visibility: hidden; transition: none; }
+
 .rebuild-error {
   position: fixed; left: 2vw; right: 2vw; top: 2vh; z-index: 10;
   max-height: 60vh; overflow: auto; padding: 0.8em 1em;

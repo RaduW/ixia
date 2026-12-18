@@ -216,19 +216,63 @@ slides:
   beside a page or terminal that has them takes them back.
 - `examples/layouts/` shows several layouts.
 
+## Steps
+
+A slide can be built one click at a time: a list item by item, the rest of a section after a pause, the
+panels of a layout one after another. → (or a clicker) shows the next step, and moves on once the slide is
+built; the counter shows the step (`14 / 16 · 3/9`). What comes later keeps its space, so nothing moves.
+
+**In the Markdown,** two comments, alone on their line (a Markdown viewer doesn't show them):
+
+```markdown
+## Pros <!-- @pros -->
+
+The short version first.
+
+<!-- pause -->                     the rest of the section comes on the next click
+
+<!-- reveal -->                    the next list comes item by item
+- Producers and consumers decouple
+- Bursts are absorbed
+```
+
+A pause right before a revealed list adds no empty click. Text after a revealed list, with no pause before
+it, comes with the last item. Nested items come with their parent.
+
+**In the deck file,** `reveal:` on a section or text (a whole slide or a region) says how it is stepped there:
+`items` makes its lists come item by item without markers, `none` shows it whole (its markers ignored). On a
+layout slide, `steps:` gives the order of the panels:
+
+```yaml
+- {section: pre.@pros, reveal: items}            # a slide built bullet by bullet
+- layout: title-sides
+  title: {text: "## Why queues"}                 # not in steps: shown at once
+  left:  {section: pre.@pros, reveal: items}
+  right: pre.@cons
+  steps: [left, right]                           # left, then its items; then right
+```
+
+- A panel in `steps:` appears on its turn with its first step (its heading, say); its own steps follow before
+  the next panel's turn. A group, `[notes, flow]`, appears together; their own steps follow one panel after
+  the other. An empty styled region can be in `steps:` too.
+- Panels not in `steps:` show at once; their own steps come first, in the order of `areas`. Without
+  `steps:`, every panel shows at once and the steps come in the order of `areas`.
+- Shift+→ and Shift+← skip a slide's steps. Going back onto a slide, or jumping to it, shows it built.
+
 ## In the browser
 
 | Key | Does |
 |---|---|
-| → Space PageDown `n`, click | next slide |
-| ← Backspace PageUp `p`, click on the left fifth | previous slide |
+| → Space PageDown `n`, click | next step, or the next slide once this one is built (see "Steps") |
+| ← Backspace PageUp `p`, click on the left fifth | previous step, or the previous slide (built) |
+| Shift+→ Shift+← | next / previous slide, skipping steps |
 | ↓ ↑, wheel or trackpad | scroll a slide that doesn't fit (they don't change slides) |
-| Home End | first / last slide |
-| a number, then Enter | jump to that slide |
+| Home End | first slide / last slide (built) |
+| a number, then Enter | jump to that slide (built) |
 | `f` | full screen |
 | `t` | restart the timer |
 
-The slide number is in the address (`index.html#5`), so a reload stays on the slide.
+The slide number is in the address (`index.html#5`), so a reload stays on the slide (and on its step).
 
 **The timer** (bottom left) starts when you reach slide 2 and shows the time so far and, in parentheses, an
 estimate of the time left (`2:00  (9:00)`): the time so far × the slides after this one ÷ the slides seen since slide 2 (this one included).
@@ -236,7 +280,7 @@ A reload doesn't reset it; `t` does.
 
 **Embedded pages:** a click inside a page gives it the keys, arrows included, so an animation can use
 them; the corner then says so. **Esc** (or a click beside the page) gives the keys back to the slides.
-**PageDown / PageUp** always change slides, even from inside a page, so a presenter clicker keeps working.
+**PageDown / PageUp** always step (or change slides), even from inside a page, so a presenter clicker keeps working.
 
 **Live pages** (`http://` or `https://`) are shown from where they are served, not copied, so the server
 must be running during the talk. A live page loads when its slide is shown and is unloaded when you move on (a
@@ -314,7 +358,7 @@ Ctrl+C stops it. `ixia build` alone works too, but opened from disk a terminal s
 
 - **Keys:** a click in the terminal gives it every key, Esc and the arrows included (a shell, an editor, an
   agent need them); the corner then says so. A click beside it gives the keys back to the slides.
-  PageDown / PageUp always change slides, even from inside the terminal (a clicker).
+  PageDown / PageUp always step (or change slides), even from inside the terminal (a clicker).
 - **Attach and detach:** when its slide is shown, `ixia serve` runs `hc attach demo` and passes the keys and
   the screen through a WebSocket, with the last 500 lines of history. Leaving the slide detaches; the terminal
   goes on running.
@@ -334,7 +378,7 @@ or show it with `uv run ixia serve …` when it has terminals.
 |---|---|
 | `demo/` | the basics: sparse and dense slides, highlighted code, a table, diagrams, images, embedded pages, a code font, the `canvas` transition |
 | `fifo/` | Vivarium's FIFO material: a README as a slide, SVG drawings, a Mermaid diagram in Markdown, an animated page |
-| `layouts/` | layouts: columns, a centred title, regions with a diagram, an image and a terminal, zoomed text, cards (region styles), empty regions and empty cards, section ids and text written in the deck |
+| `layouts/` | layouts: columns, a centred title, regions with a diagram, an image and a terminal, zoomed text, cards (region styles), empty regions and empty cards, steps (pause, reveal, panels in turn), section ids and text written in the deck |
 | `terminal/` | a live terminal of herdr-core on several slides, at several zooms (needs the terminal `demo`) |
 | `vivarium/` | Vivarium panels live, terminals, and layouts mixing them (needs Vivarium, mock-smarty and `demo`; see its README) |
 

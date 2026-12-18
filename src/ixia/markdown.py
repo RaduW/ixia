@@ -105,19 +105,29 @@ def make_parser() -> MarkdownIt:
     md.inline.ruler.before("link", "wikilink", _wikilink)
 
     default_fence = md.renderer.rules["fence"]
+    default_code_block = md.renderer.rules["code_block"]
     default_image = md.renderer.rules["image"]
+
+    def stepped(html: str, token: Token) -> str:
+        """Its step on the <pre> these write themselves (the token's attributes would land on <code>)."""
+        step = token.meta.get("step")
+        return html.replace("<pre", f'<pre {STEP_ATTR}="{step}"', 1) if step else html
 
     def fence(self, tokens, idx, options, env):  # noqa: ANN001
         token = tokens[idx]
         language = token.info.strip().split(maxsplit=1)[0] if token.info.strip() else ""
         if language == "mermaid":
             env["uses_mermaid"] = True
-            return f'<pre class="mermaid">{escapeHtml(token.content)}</pre>\n'
+            return stepped(f'<pre class="mermaid">{escapeHtml(token.content)}</pre>\n', token)
         if language:
             code = highlight(token.content, language)
             if code is not None:
-                return f'<pre class="highlight"><code class="language-{escapeHtml(language)}">{code}</code></pre>\n'
-        return default_fence(tokens, idx, options, env)
+                html = f'<pre class="highlight"><code class="language-{escapeHtml(language)}">{code}</code></pre>\n'
+                return stepped(html, token)
+        return stepped(default_fence(tokens, idx, options, env), token)
+
+    def code_block(self, tokens, idx, options, env):  # noqa: ANN001
+        return stepped(default_code_block(tokens, idx, options, env), tokens[idx])
 
     def image(self, tokens, idx, options, env):  # noqa: ANN001
         token = tokens[idx]
@@ -131,6 +141,7 @@ def make_parser() -> MarkdownIt:
         return default_image(tokens, idx, options, env)
 
     md.add_render_rule("fence", fence)
+    md.add_render_rule("code_block", code_block)
     md.add_render_rule("image", image)
     return md
 
@@ -233,8 +244,73 @@ def find_section(md: MarkdownIt, text: str, level: int | None, title: str, where
     return _section(text, found, match), warning
 
 
-def render(md: MarkdownIt, text: str, resolve_image: ImageResolver) -> tuple[str, bool]:
-    """HTML for the Markdown, and whether it holds Mermaid diagrams."""
+@dataclass
+class Rendered:
+    html: str
+    mermaid: bool  # it holds Mermaid diagrams
+    steps: int = 0  # how many steps it appears in after the first (0: shown at once)
+
+
+def render(md: MarkdownIt, text: str, resolve_image: ImageResolver, reveal: str | None = None) -> Rendered:
+    """HTML for the Markdown. `reveal`: None (its `<!-- pause -->` and `<!-- reveal -->` markers make
+    steps), "items" (every top-level list too) or "none" (no steps)."""
     env: dict = {"resolve_image": resolve_image}
-    html = md.render(text, env)
-    return html, bool(env.get("uses_mermaid"))
+    tokens = md.parse(text, env)
+    steps = _mark_steps(tokens, reveal)
+    html = md.renderer.render(tokens, md.options, env)
+    return Rendered(html, bool(env.get("uses_mermaid")), steps)
+
+
+# Steps: a part that appears later carries its step number (1, 2, …) in this attribute.
+STEP_ATTR = "data-ixia-step"
+_STEP_MARKER = re.compile(r"^\s*<!--\s*(pause|reveal)\s*-->\s*$")
+_LISTS = ("bullet_list_open", "ordered_list_open")
+
+
+def _mark_steps(tokens: list[Token], reveal: str | None) -> int:
+    """Numbers the top-level blocks by the step they appear at; returns the number of steps.
+
+    `<!-- pause -->`: the next block starts a step. A list after `<!-- reveal -->` (every top-level list
+    with reveal "items") gives each of its items a step, nested lists coming with their item; a pause just
+    before such a list adds no empty step. A block after it with no pause comes with its last item.
+    """
+    if reveal == "none":
+        return 0
+    step, pause, reveal_next = 0, False, False
+    i = 0
+    while i < len(tokens):
+        token = tokens[i]
+        if token.level != 0 or token.nesting == -1:
+            i += 1
+            continue
+        marker = _STEP_MARKER.match(token.content) if token.type == "html_block" else None
+        if marker:
+            pause, reveal_next = (True, reveal_next) if marker.group(1) == "pause" else (pause, True)
+            i += 1
+            continue
+        if token.type in _LISTS and (reveal_next or reveal == "items"):
+            j = i + 1
+            while not (tokens[j].level == 0 and tokens[j].nesting == -1):  # up to the list's end
+                if tokens[j].type == "list_item_open" and tokens[j].level == 1:
+                    step += 1
+                    tokens[j].attrSet(STEP_ATTR, str(step))
+                j += 1
+            pause = reveal_next = False
+            i = j + 1
+            continue
+        if pause:
+            step += 1
+        pause = reveal_next = False
+        if step:
+            _set_step(token, step)
+        i += 1
+    return step
+
+
+def _set_step(token: Token, step: int) -> None:
+    if token.type in ("fence", "code_block"):
+        token.meta["step"] = step  # their renderers put it on the <pre>
+    elif token.type == "html_block":
+        token.content = f'<div {STEP_ATTR}="{step}">\n{token.content}</div>\n'
+    else:
+        token.attrSet(STEP_ATTR, str(step))

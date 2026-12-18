@@ -115,6 +115,7 @@ slides:
     title: {text: "## A card of its own"}
     left:  talk.@in-short
     right: {section: talk.@petals, style: warm}
+    steps: [right]
   - layout: quad                # two of four regions filled; b and c left out: plain empty space
     title: {text: "## Empty regions"}
     a: talk.@pros
@@ -125,6 +126,14 @@ slides:
     d: talk.@cons
     c: {style: warm}            # only a style: an empty card in this slide's colour
                                 # b left out: an empty card, from the layout's style
+    steps: [ c , [b, d]]                            
+  - talk.@steps                 # built by its markers: <!-- pause --> and <!-- reveal --> in talk.md
+  - layout: title-sides         # panels in turn, each list item by item
+    title: {text: "## Panels in turn"}
+    left:  {section: talk.@pros, reveal: items}
+    right: {section: talk.@cons, reveal: items}
+    steps: [left, right]        # the title at once; then left, its items; then right, its items
+  - {section: talk.@steps, reveal: none}   # the same section, whole: its markers ignored
   - text: |                     # a whole slide written here
       # Thank you
 

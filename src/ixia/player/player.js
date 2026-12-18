@@ -90,6 +90,7 @@
         if (r.kind === "text" && r.zoom) part.content.style.fontSize = "calc(var(--base) * " + r.zoom + ")";
         part.region = el("div", "region region-" + r.kind + (r.center ? " center" : ""));
         part.region.style.gridArea = r.name;
+        if (r.step) part.region.dataset.ixiaStep = r.step;  // the region appears at this step
         if (r.style) part.region.style.cssText += ";" + r.style;  // the deck's CSS for this region's box
         part.region.appendChild(part.content);
         grid.appendChild(part.region);
@@ -102,6 +103,9 @@
     }
     slide.appendChild(s.content);
     deck.appendChild(slide);
+    // Steps: what appears later carries its step number (from the build); the slide has spec.steps of them.
+    s.steps = spec.steps || 0;
+    s.stepped = Array.from(slide.querySelectorAll("[data-ixia-step]"));
     slides.push(Object.assign(s, { el: slide, x: 0, y: 0, w: 1, h: 1 }));
   });
 
@@ -307,7 +311,7 @@
     counter.textContent = typed !== "" ? "go to " + typed
       : inPage ? "the page has the keys · Esc: back to the slides"
       : inTerminal ? "the terminal has the keys · click beside it: back to the slides"
-      : (current + 1) + " / " + slides.length;
+      : (current + 1) + " / " + slides.length + (slides[current].steps ? " · " + (step + 1) + "/" + (slides[current].steps + 1) : "");
   }
 
   // After a click in an embedded page, the keys go to the page, not to the slides.
@@ -395,7 +399,7 @@
     });
     const fit = new window.FitAddon.FitAddon();
     term.loadAddon(fit);
-    // PageDown and PageUp change slides even from inside the terminal (a presenter's clicker).
+    // PageDown and PageUp step even from inside the terminal (a presenter's clicker).
     term.attachCustomKeyEventHandler(function (e) { return e.key !== "PageDown" && e.key !== "PageUp"; });
     const screen = s.content.appendChild(el("div", "terminal-screen"));  // fitted to: no padding of its own
     term.open(screen);
@@ -441,15 +445,60 @@
     };
   }
 
-  function show(i) {
+  // ---- Steps ----
+  // A slide with steps is built one click at a time: at step n, what is numbered above n is hidden (it keeps
+  // its space, so nothing moves). A reload of the tab keeps the step, as it does the timer.
+
+  let step = 0;
+  const stepKey = "ixia-step:" + location.pathname;
+  document.documentElement.style.setProperty("--step-ms", (transition() === "none" ? 0 : 200 / SPEED) + "ms");
+
+  function setStep(n, reveal) {
+    const s = slides[current];
+    step = Math.max(0, Math.min(s.steps, n));
+    s.stepped.forEach(function (node) { node.classList.toggle("later", Number(node.dataset.ixiaStep) > step); });
+    sessionStorage.setItem(stepKey, JSON.stringify([current, step]));
+    updateChrome();
+    if (reveal && ready) bringIntoView(s);
+  }
+
+  // On a slide taller than the screen, what a step brings is panned into view.
+  function bringIntoView(s) {
+    if (maxPan(s) <= 0.5) return;
+    const scale = fitScale(s), top = s.content.getBoundingClientRect().top, viewH = avail().h / scale;
+    let bottom = 0;
+    s.stepped.forEach(function (node) {
+      if (Number(node.dataset.ixiaStep) === step) bottom = Math.max(bottom, (node.getBoundingClientRect().bottom - top) / scale);
+    });
+    if (bottom > pan + viewH) panTo(bottom - viewH + 0.03 * viewH, true);
+  }
+
+  // → space n PageDown and a click: the next step, or the next slide once this one is built.
+  function next() {
+    if (step < slides[current].steps) setStep(step + 1, true);
+    else show(current + 1, "start");
+  }
+
+  // ← p Backspace PageUp: the previous step, or the previous slide, built.
+  function prev() {
+    if (step > 0) setStep(step - 1);
+    else show(current - 1, "built");
+  }
+
+  // at: "start" (before its first step) or "built" (every step shown)
+  function show(i, at) {
     i = Math.max(0, Math.min(slides.length - 1, i));
-    if (i === current) return;
+    if (i === current) {
+      setStep(at === "built" ? slides[i].steps : 0);
+      return;
+    }
     const previous = current;
     if (previous >= 0) slides[previous].el.classList.remove("current");
     current = i;
     pan = 0;
     const s = slides[i];
     s.el.classList.add("current");
+    setStep(at === "built" ? s.steps : at === undefined ? restoredStep(i) : 0);
     loadPages(i);
     takeKeysBack();
     if (location.hash !== "#" + (i + 1)) history.replaceState(null, "", "#" + (i + 1));
@@ -488,6 +537,14 @@
     }
   }
 
+  // The step a reload of the tab left this slide at.
+  function restoredStep(i) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(stepKey) || "null");
+      return saved && saved[0] === i ? saved[1] : 0;
+    } catch (e) { return 0; }
+  }
+
   function fromHash() {
     const n = parseInt(location.hash.slice(1), 10);
     return Number.isFinite(n) ? n - 1 : 0;
@@ -512,7 +569,7 @@
     }, settle);
   }
 
-  // ↓ ↑ only scroll a slide that doesn't fit; they never change slides (→ ← n p do).
+  // ↓ ↑ only scroll a slide that doesn't fit; they never step or change slides (→ ← n p do).
   function scroll(direction) {
     if (!overflowing()) return;
     panTo(pan + direction * 0.4 * avail().h / fitScale(slides[current]), true);
@@ -568,13 +625,18 @@
     if (terminalHasKeys()) {  // everything else is the terminal's (xterm.js has it already)
       if (e.key === "PageDown" || e.key === "PageUp") {
         takeKeysBack();
-        show(current + (e.key === "PageDown" ? 1 : -1));
+        if (e.key === "PageDown") next(); else prev();
         e.preventDefault();
       }
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key;
+    if (e.shiftKey && (key === "ArrowRight" || key === "ArrowLeft")) {  // a whole slide, skipping its steps
+      if (key === "ArrowRight") show(current + 1, "start"); else show(current - 1, "built");
+      e.preventDefault();
+      return;
+    }
     if (/^[0-9]$/.test(key)) {
       typed += key;
       clearTimeout(typedTimer);
@@ -583,21 +645,21 @@
     } else if (key === "Enter" && typed !== "") {
       const n = parseInt(typed, 10);
       endTyping();
-      show(n - 1);
+      show(n - 1, "built");
     } else if (key === "Escape" && typed !== "") {
       endTyping();
     } else if (key === "ArrowRight" || key === "PageDown" || key === " " || key === "n") {
-      show(current + 1);
+      next();
     } else if (key === "ArrowLeft" || key === "PageUp" || key === "Backspace" || key === "p") {
-      show(current - 1);
+      prev();
     } else if (key === "ArrowDown") {
       scroll(1);
     } else if (key === "ArrowUp") {
       scroll(-1);
     } else if (key === "Home") {
-      show(0);
+      show(0, "start");
     } else if (key === "End") {
-      show(slides.length - 1);
+      show(slides.length - 1, "built");
     } else if (key === "t") {
       if (current > 0) startTimer();
       else { timerStart = 0; sessionStorage.removeItem(timerKey); }
@@ -648,8 +710,8 @@
         return;
       }
     }
-    if (e.clientX < window.innerWidth * 0.2) show(current - 1);
-    else show(current + 1);
+    if (e.clientX < window.innerWidth * 0.2) prev();
+    else next();
   });
 
   // Keys an embedded page hands back (see KEY_BRIDGE in assets.py).
@@ -659,15 +721,15 @@
     });
     if (!page || !e.data || e.data.ixia !== "key") return;
     takeKeysBack();
-    if (e.data.key === "PageDown") show(current + 1);
-    else if (e.data.key === "PageUp") show(current - 1);
+    if (e.data.key === "PageDown") next();
+    else if (e.data.key === "PageUp") prev();
     updateChrome();
   });
   // Focus moving into a page shows up as the window losing focus.
   window.addEventListener("blur", function () { setTimeout(updateChrome, 0); });
   window.addEventListener("focus", updateChrome);
 
-  window.addEventListener("hashchange", function () { show(fromHash()); });
+  window.addEventListener("hashchange", function () { show(fromHash(), "built"); });
   let resizeTimer = 0;
   window.addEventListener("resize", function () {
     clearTimeout(resizeTimer);

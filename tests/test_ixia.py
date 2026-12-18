@@ -125,9 +125,10 @@ def test_normalize():
 
 
 def test_mermaid_block_and_wikilinks():
-    html, mermaid = render(make_parser(), "```mermaid\nflowchart LR\n a-->b\n```\n\nSee [[Other note|that]].\n",
-                           lambda src, wiki: (src, None))
-    assert mermaid
+    rendered = render(make_parser(), "```mermaid\nflowchart LR\n a-->b\n```\n\nSee [[Other note|that]].\n",
+                      lambda src, wiki: (src, None))
+    html = rendered.html
+    assert rendered.mermaid
     assert '<pre class="mermaid">flowchart LR\n a--&gt;b\n</pre>' in html
     assert "See that." in html
 
@@ -139,7 +140,7 @@ def test_obsidian_image_width():
         seen.append((src, wiki))
         return "assets/images/x.png", None
 
-    html, _ = render(make_parser(), "![[x.png|300]] and ![alt](y.png)\n", resolve)
+    html = render(make_parser(), "![[x.png|300]] and ![alt](y.png)\n", resolve).html
     assert seen == [("x.png", True), ("y.png", False)]
     assert 'width="300"' in html
 
@@ -680,7 +681,7 @@ def test_pages_get_the_key_bridge(deck, tmp_path):
 
 @pytest.mark.parametrize("language", ["js", "javascript", "ts", "typescript", "python", "py", "kotlin", "kt"])
 def test_code_is_highlighted(language):
-    html, _ = render(make_parser(), f"```{language}\nval x = 1 // if\n```\n", lambda src, wiki: (src, None))
+    html = render(make_parser(), f"```{language}\nval x = 1 // if\n```\n", lambda src, wiki: (src, None)).html
     assert html.startswith(f'<pre class="highlight"><code class="language-{language}">')
     assert "<span class=" in html
 
@@ -688,7 +689,7 @@ def test_code_is_highlighted(language):
 def test_unknown_or_no_language_stays_plain():
     md = make_parser()
     for fence in ("```nosuchlanguage\n", "```\n"):
-        html, _ = render(md, fence + "a < b\n```\n", lambda src, wiki: (src, None))
+        html = render(md, fence + "a < b\n```\n", lambda src, wiki: (src, None)).html
         assert "<span" not in html and "a &lt; b" in html
 
 
@@ -725,3 +726,114 @@ def test_transition_speed(tmp_path):
     build(deck, tmp_path / "out", config)
     data = slides_of(tmp_path / "out")
     assert (data["transition"], data["transitionSpeed"]) == ("fade", 2)
+
+
+def _steps_of(html: str) -> list[tuple[str, int]]:
+    """(tag, step) for each part that appears later."""
+    return [(tag, int(n)) for tag, n in re.findall(r'<(\w+) data-ixia-step="(\d+)"', html)]
+
+
+def test_steps_from_markers():
+    md = make_parser()
+    text = (
+        "## A\n\nAt once.\n\n<!-- pause -->\n\nSecond.\n\n<!--reveal-->\n- one\n  - nested\n- two\n\nWith two.\n\n"
+        "<!-- pause -->\n\n```python\nx = 1\n```\n\n<!-- pause -->\n\n    indented\n\n<!-- pause -->\n\n"
+        "```mermaid\nflowchart LR\n a-->b\n```\n\n<!-- pause -->\n\n<div>raw</div>\n"
+    )
+    rendered = render(md, text, lambda src, wiki: (src, None))
+    assert _steps_of(rendered.html) == [
+        ("p", 1), ("li", 2), ("li", 3), ("p", 3), ("pre", 4), ("pre", 5), ("pre", 6), ("div", 7),
+    ]
+    assert rendered.steps == 7
+    assert "<li>nested</li>" in rendered.html  # a nested item comes with its parent
+    assert render(md, text, lambda src, wiki: (src, None), "none").steps == 0
+
+
+def test_steps_pause_before_a_revealed_list_adds_no_empty_step():
+    rendered = render(make_parser(), "## A\n\n<!-- pause -->\n\n<!-- reveal -->\n- one\n- two\n", lambda s, w: (s, None))
+    assert _steps_of(rendered.html) == [("li", 1), ("li", 2)] and rendered.steps == 2
+
+
+def test_steps_reveal_items_and_no_markers():
+    md = make_parser()
+    plain = render(md, "## A\n\n- one\n- two\n\n1. three\n", lambda s, w: (s, None))
+    assert plain.steps == 0 and "data-ixia-step" not in plain.html
+    items = render(md, "## A\n\n- one\n- two\n\n1. three\n", lambda s, w: (s, None), "items")
+    assert _steps_of(items.html) == [("li", 1), ("li", 2), ("li", 3)]
+    # a <!-- reveal --> before a paragraph does nothing; a code span holding a marker is no marker
+    other = render(md, "## A\n\n<!-- reveal -->\n\nText `<!-- pause -->`.\n", lambda s, w: (s, None))
+    assert other.steps == 0
+
+
+def test_steps_in_a_deck(tmp_path):
+    write(tmp_path / "t.md", "## A <!-- @a -->\n\n- one\n- two\n\n## B <!-- @b -->\n\nx\n\n<!-- pause -->\n\ny\n")
+    write(tmp_path / "i.png", "png")
+    deck = write(
+        tmp_path / "d.yaml",
+        """
+resources: {t: t.md, i: i.png}
+slides:
+  - t.@a
+  - {section: t.@a, reveal: items}
+  - {text: "- x\\n- y", reveal: items}
+  - {section: t.@b, reveal: none}
+  - layout: {areas: title}
+    title: t.@b
+  - layout: {areas: "t t\\na b\\nc d", style: {d: "background: #eee"}}
+    t: t.@b
+    a: {section: t.@a, reveal: items}
+    b: t.@b
+    c: i
+    steps: [b, [a, c], d]
+""",
+    )
+    build(deck, tmp_path / "out")
+    data = slides_of(tmp_path / "out")
+    plain, items, inline, none, one_region, quad = data["slides"]
+    assert "steps" not in plain and "data-ixia-step" not in plain["html"]
+    assert items["steps"] == 2 and inline["steps"] == 2
+    assert "steps" not in none and "data-ixia-step" not in none["html"]
+    assert one_region["steps"] == 1  # the region's own pause, numbered for the slide
+    regions = {r["name"]: r for r in quad["regions"]}
+    # t is not in steps: shown at once, its own step first (1); then b appears (2) with its own step (3);
+    # then a and c together (4), a's items following (5, 6); then the empty card d (7)
+    assert _steps_of(regions["t"]["html"]) == [("p", 1)] and "step" not in regions["t"]
+    assert regions["b"]["step"] == 2 and _steps_of(regions["b"]["html"]) == [("p", 3)]
+    assert regions["a"]["step"] == regions["c"]["step"] == 4
+    assert _steps_of(regions["a"]["html"]) == [("li", 5), ("li", 6)]
+    assert regions["d"]["step"] == 7 and quad["steps"] == 7
+    assert all("steps" not in r for r in quad["regions"])  # the regions' own counts are folded in
+
+
+def test_steps_without_steps_key_follow_areas_order(tmp_path):
+    write(tmp_path / "t.md", "## A\n\n- one\n- two\n")
+    deck = write(
+        tmp_path / "d.yaml",
+        "resources: {t: t.md}\nslides:\n  - layout: 'a b'\n    b: {section: t, reveal: items}\n"
+        "    a: {section: t, reveal: items}\n",
+    )
+    build(deck, tmp_path / "out")
+    regions = {r["name"]: r for r in slides_of(tmp_path / "out")["slides"][0]["regions"]}
+    assert _steps_of(regions["a"]["html"]) == [("li", 1), ("li", 2)]
+    assert _steps_of(regions["b"]["html"]) == [("li", 3), ("li", 4)]
+
+
+@pytest.mark.parametrize(
+    "slide, message",
+    [
+        ("{section: t, reveal: all}", "`reveal` is `items`"),
+        ("{layout: 'a b', a: {section: i, reveal: items}}", "`reveal` is for Markdown; `i` is an image"),
+        ("{layout: 'a b', a: t, steps: [c]}", "`steps:` names `c`, which isn't a region"),
+        ("{layout: 'a b', a: t, b: t, steps: [a, [b, a]]}", "`steps:` names `a` twice"),
+        ("{layout: 'a b', a: t, steps: [b]}", "`steps:` names `b`, which shows nothing"),
+        ("{layout: 'a b', a: t, steps: a}", "`steps:` must list regions"),
+        ("{layout: 'a b', a: t, steps: [[]]}", "`steps:` holds region names"),
+        ("{layout: 'a steps', a: t}", "`steps` can't name a region"),
+    ],
+)
+def test_step_errors(tmp_path, slide, message):
+    write(tmp_path / "t.md", "## A\n")
+    write(tmp_path / "i.png", "")
+    deck = write(tmp_path / "d.yaml", f"resources: {{t: t.md, i: i.png}}\nslides: [{slide}]\n")
+    with pytest.raises(BuildError, match=message):
+        build(deck, tmp_path / "out")

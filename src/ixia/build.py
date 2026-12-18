@@ -15,6 +15,7 @@ from ixia import BuildError, __version__, config
 from ixia.assets import AssetStore, ImageFinder, svg_size
 from ixia.markdown import (
     IMAGE_SUFFIXES,
+    STEP_ATTR,
     code_css,
     find_section,
     find_section_by_id,
@@ -73,6 +74,7 @@ class InlineText:
     text: str
     zoom: float | None = None  # in a layout region: this text's size against the slide's other text
     style: str | None = None  # in a layout region: CSS for the region, instead of the layout's
+    reveal: str | None = None  # "items": its lists step item by item; "none": no steps (markers ignored)
 
 
 @dataclass
@@ -83,6 +85,7 @@ class ZoomedSection:
     ref: str
     zoom: float | None = None
     style: str | None = None  # CSS for the region, instead of the layout's
+    reveal: str | None = None  # Markdown only: "items" or "none" (see InlineText)
 
 
 @dataclass
@@ -115,6 +118,7 @@ class LayoutSlide:
     layout: Layout
     regions: dict[str, Reference | EmptyRegion]  # region name -> what it shows, as a plain slide would
     name: str | None  # the layout's name in `layouts:`, or None when drawn in the slide
+    steps: list[list[str]] | None = None  # `steps:`: regions (or groups of them) appearing one click after another
 
 
 @dataclass
@@ -186,7 +190,7 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
                 raise BuildError(f"{where}: `zoom` on {what} is for a layout region (a text slide is fitted to the screen)")
             if shown.style is not None:
                 raise BuildError(f"{where}: `style` is for a layout region")
-            slides.append(shown if isinstance(shown, InlineText) else shown.ref)
+            slides.append(shown if isinstance(shown, InlineText) or shown.reveal else shown.ref)
             continue
         if isinstance(entry, dict) and len(entry) == 1:
             # YAML reads `- pre.## Lifecycle: the end` as a mapping; a heading may well hold ": ".
@@ -246,6 +250,8 @@ def _layout(value: Any, styles: dict[str, str], where: str) -> Layout:
                 continue
             if not _REGION_NAME.match(name):
                 raise BuildError(f"{where}: `{name}` can't name a region (letters, digits, - and _, not first a digit)")
+            if name in ("layout", "steps"):
+                raise BuildError(f"{where}: `{name}` can't name a region: a slide uses that key itself")
             cells.setdefault(name, []).append((r, c))
     if not cells:
         raise BuildError(f"{where}: `areas:` has no regions, only `.`")
@@ -305,7 +311,7 @@ def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], styles: dic
     regions: dict[str, Reference | EmptyRegion] = {}
     for key, ref in entry.items():
         key = str(key)
-        if key == "layout":
+        if key in ("layout", "steps"):
             continue
         if key not in layout.regions:
             raise BuildError(f"{where}: `{key}` isn't a region of the layout ({', '.join(layout.regions)})")
@@ -325,27 +331,63 @@ def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], styles: dic
                 f"got {ref!r} (quote a heading that holds `: `)"
             )
         regions[key] = ref.strip()
-    return LayoutSlide(layout, regions, name)
+    steps = _steps(entry["steps"], layout, regions, where) if entry.get("steps") is not None else None
+    return LayoutSlide(layout, regions, name, steps)
+
+
+def _steps(value: Any, layout: Layout, regions: dict[str, Any], where: str) -> list[list[str]]:
+    """`steps: [left, right, [notes, flow]]`: the order in which regions appear; a group appears together."""
+    if not isinstance(value, list) or not value:
+        raise BuildError(f"{where}: `steps:` must list regions in the order they appear, e.g. `[left, right, [a, b]]`")
+    steps: list[list[str]] = []
+    seen: set[str] = set()
+    for item in value:
+        group = item if isinstance(item, list) else [item]
+        if not group or not all(isinstance(name, str) for name in group):
+            raise BuildError(f"{where}: `steps:` holds region names or groups of them (`[a, b]`), got {item!r}")
+        for name in group:
+            if name not in layout.regions:
+                raise BuildError(f"{where}: `steps:` names `{name}`, which isn't a region ({', '.join(layout.regions)})")
+            if name in seen:
+                raise BuildError(f"{where}: `steps:` names `{name}` twice")
+            if name not in regions and name not in layout.style:
+                raise BuildError(f"{where}: `steps:` names `{name}`, which shows nothing on this slide (give it content or a style)")
+            seen.add(name)
+        steps.append(list(group))
+    return steps
 
 
 def _inline_text(value: dict[str, Any], styles: dict[str, str], where: str) -> InlineText:
-    unknown = set(map(str, value)) - {"text", "zoom", "style"}
+    unknown = set(map(str, value)) - {"text", "zoom", "style", "reveal"}
     if unknown:
-        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `text:`: zoom, style)")
+        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `text:`: zoom, style, reveal)")
     text = value["text"]
     if not isinstance(text, (str, int, float)) or isinstance(text, bool) or not str(text).strip():
         raise BuildError(f"{where}: `text:` must hold Markdown, e.g. `text: \"## A title\"`")
-    return InlineText(str(text), _text_zoom(value.get("zoom"), where), _region_style(value, styles, where))
+    return InlineText(
+        str(text), _text_zoom(value.get("zoom"), where), _region_style(value, styles, where), _reveal(value, where)
+    )
 
 
 def _zoomed_section(value: dict[str, Any], styles: dict[str, str], where: str) -> ZoomedSection:
-    unknown = set(map(str, value)) - {"section", "zoom", "style"}
+    unknown = set(map(str, value)) - {"section", "zoom", "style", "reveal"}
     if unknown:
-        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `section:`: zoom, style)")
+        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `section:`: zoom, style, reveal)")
     ref = value["section"]
     if not isinstance(ref, str) or not ref.strip():
         raise BuildError(f"{where}: `section:` must be a reference, e.g. `talk.@pros`, `talk.## Pros` or `shell`")
-    return ZoomedSection(ref.strip(), _text_zoom(value.get("zoom"), where), _region_style(value, styles, where))
+    return ZoomedSection(
+        ref.strip(), _text_zoom(value.get("zoom"), where), _region_style(value, styles, where), _reveal(value, where)
+    )
+
+
+def _reveal(value: dict[str, Any], where: str) -> str | None:
+    reveal = value.get("reveal")
+    if reveal is None:
+        return None
+    if reveal not in ("items", "none"):
+        raise BuildError(f"{where}: `reveal` is `items` (lists appear item by item) or `none` (no steps), got {reveal!r}")
+    return reveal
 
 
 def _region_style(value: dict[str, Any], styles: dict[str, str], where: str) -> str | None:
@@ -413,6 +455,42 @@ def _style_of(name: str, ref: Reference, layout: Layout) -> dict[str, str]:
     return {"style": css} if css else {}
 
 
+_STEP_NUMBER = re.compile(rf'{STEP_ATTR}="(\d+)"')
+
+
+def _number_steps(regions: list[dict[str, Any]], layout: Layout, order: list[list[str]]) -> int:
+    """Numbers a layout slide's steps across its regions; returns how many there are.
+
+    Regions not in `order` show at once, their own steps first (in the order of `areas`). Then each entry
+    of `order` appears on the next click (a region gets `"step": n`), its regions' own steps following.
+    """
+    by_name = {r["name"]: r for r in regions}
+    named = {name for group in order for name in group}
+    total = 0
+
+    def own_steps(region: dict[str, Any], base: int) -> int:
+        """Moves the region's own step numbers past `base`; returns the last one."""
+        count = region.pop("steps", 0)
+        if count and base:
+            region["html"] = _STEP_NUMBER.sub(lambda m: f'{STEP_ATTR}="{int(m.group(1)) + base}"', region["html"])
+        return base + count
+
+    for name in layout.regions:
+        if name in by_name and name not in named:
+            total = own_steps(by_name[name], total)
+    for group in order:
+        total += 1
+        for name in group:
+            by_name[name]["step"] = total
+        for name in group:
+            total = own_steps(by_name[name], total)
+    return total
+
+
+def _a(kind: str) -> str:
+    return f"{'an' if kind[0] in 'aeiou' else 'a'} {kind}"
+
+
 def _label(ref: Reference) -> str:
     """A reference as error messages name it."""
     return "text" if isinstance(ref, InlineText) else ref.ref if isinstance(ref, ZoomedSection) else ref
@@ -478,25 +556,30 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
             texts[resource.path] = strip_front_matter(raw)
         return texts[resource.path]
 
-    def part(entry: Reference, where: str) -> dict[str, Any]:
+    def text(markdown: str, base: Path, reveal: str | None) -> dict[str, Any]:
+        """Markdown as a slide or region shows it; images in it are relative to `base`."""
+        nonlocal uses_mermaid
+        rendered = render(md, markdown, images.resolver(base), reveal)
+        uses_mermaid = uses_mermaid or rendered.mermaid
+        return {"kind": "text", "html": rendered.html, **({"steps": rendered.steps} if rendered.steps else {})}
+
+    def part(entry: Reference, where: str, reveal: str | None = None) -> dict[str, Any]:
         """What a slide reference shows: a whole slide, or one region of a layout."""
         nonlocal uses_mermaid, uses_terminals
         if isinstance(entry, ZoomedSection):
-            zoomed = part(entry.ref, where)
+            zoomed = part(entry.ref, where, entry.reveal)
+            if entry.reveal is not None and zoomed["kind"] != "text":
+                raise BuildError(f"{where}: `reveal` is for Markdown; `{entry.ref}` is {_a(zoomed['kind'])}")
             if entry.zoom is not None and zoomed["kind"] != "text":
                 raise BuildError(
-                    f"{where}: `section:` with a zoom is for Markdown; `{entry.ref}` is "
-                    f"{'an' if zoomed['kind'][0] in 'aeiou' else 'a'} {zoomed['kind']} "
+                    f"{where}: `section:` with a zoom is for Markdown; `{entry.ref}` is {_a(zoomed['kind'])} "
                     "(a page or terminal takes its zoom on its resource)"
                 )
             if entry.zoom is not None:
                 zoomed["zoom"] = entry.zoom
             return zoomed
         if isinstance(entry, InlineText):
-            # images in it are relative to the deck file
-            content, mermaid = render(md, entry.text, images.resolver(deck.path))
-            uses_mermaid = uses_mermaid or mermaid
-            inline: dict[str, Any] = {"ref": "text", "kind": "text", "html": content}
+            inline: dict[str, Any] = {"ref": "text", **text(entry.text, deck.path, entry.reveal)}
             if entry.zoom is not None:
                 inline["zoom"] = entry.zoom
             return inline
@@ -514,9 +597,7 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
             if resource.kind != "markdown":
                 raise BuildError(f"{where}: `{alias}` is not a Markdown file, so it has no sections")
             section = find_section_by_id(md, markdown_text(resource), heading.strip()[1:].strip(), where)
-            content, mermaid = render(md, section, images.resolver(resource.path))
-            uses_mermaid = uses_mermaid or mermaid
-            return {"ref": entry, "kind": "text", "html": content}
+            return {"ref": entry, **text(section, resource.path, reveal)}
         slide: dict[str, Any] = {"ref": entry}
 
         if heading is not None:
@@ -530,11 +611,11 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
             section, warning = find_section(md, markdown_text(resource), level, match.group(2), where)
             if warning:
                 warnings.append(warning)
-            content, mermaid = render(md, section, images.resolver(resource.path))
-            slide |= {"kind": "text", "html": content}
+            mermaid = False
+            slide |= text(section, resource.path, reveal)
         elif resource.kind == "markdown":
-            content, mermaid = render(md, markdown_text(resource), images.resolver(resource.path))
-            slide |= {"kind": "text", "html": content}
+            mermaid = False
+            slide |= text(markdown_text(resource), resource.path, reveal)
         elif resource.kind == "image":
             mermaid = False
             slide |= {"kind": "image", "src": assets.add(resource.path, "images"), "alt": resource.path.stem}
@@ -593,6 +674,9 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
                 for name in layout.regions
                 if name not in entry.regions and name in layout.style
             ]
+            steps = _number_steps(slide["regions"], layout, entry.steps or [])
+            if steps:
+                slide["steps"] = steps
             slides.append(slide)
         else:
             slides.append(part(entry, f"{deck.path}: slide {n} `{_label(entry)}`"))

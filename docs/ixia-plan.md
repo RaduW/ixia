@@ -176,6 +176,20 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
 
 ## 6. Decided while building
 
+- **Steps:** both files can say them. The Markdown has `<!-- pause -->` (the next block starts a step) and
+  `<!-- reveal -->` (the next list's top-level items, one step each); the deck file has `reveal: items | none`
+  on a section or text, and `steps:` on a layout slide for the order of the panels (groups appear together;
+  panels left out show at once, their own steps first, in `areas` order). The build numbers everything: a
+  part that appears later carries `data-ixia-step="n"` (on the `<pre>` of code and diagrams; a raw HTML block
+  is wrapped in a `<div>`), a region that appears later carries its step, and the slide its number of steps;
+  a slide without steps gets none of these, so old decks build as before. The player hides what is numbered
+  above the current step with `visibility: hidden` (the space is kept, and the fit sees the built slide),
+  fades it in (200 ms ÷ the transition speed), and pans a tall slide to what a step brings. → Space
+  PageDown `n` and a click step, then move on; ← PageUp Backspace `p` step back, then go back onto a built
+  slide; Shift+→ / Shift+← skip steps (PageDown/PageUp step rather than skip, because clickers send them).
+  Jumps (a number, End, the address) show a slide built, Home shows it at its start; sessionStorage keeps
+  the step across a reload, so a rebuild on save stays where it was.
+
 - **Rebuild on save (`ixia serve`):** the build returns the files it read (the deck, the user config, every
   local resource, and each file copied into `assets/`, page files included). The server looks at their
   modification times and sizes every 0.4 s; on a change it waits 0.15 s for the editor to finish, builds

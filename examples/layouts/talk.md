@@ -39,3 +39,18 @@ The acknowledgement commits with the work, so a crash redelivers the message ins
 ## Six petals <!-- @petals -->
 
 An ixia flower opens into a six-pointed star around a dark eye. It's the icon in the browser tab.
+
+## Step by step <!-- @steps -->
+
+A slide can be built one click at a time.
+
+<!-- pause -->
+
+<!-- reveal -->
+- `<!-- pause -->`: the rest comes on the next click
+- `<!-- reveal -->`: the next list comes item by item
+- `reveal: items` in the deck does it without markers
+
+<!-- pause -->
+
+**→** the next step · **Shift+→** the next slide
