@@ -33,6 +33,7 @@ layouts:
 slides:
   - title.@start
   - title.@vivarium
+  - title.@filters
   - shell      # a shell: start things, show what's running
   - shell-big  # the same shell, larger text
   - events   # the live event list
@@ -79,4 +80,4 @@ slides:
     events: events
   - title.@end
 
-transition: {kind: canvas, speed: 1}  # kind: none, fade or canvas; speed: 2 is twice as fast, 0.5 half
+transition: {kind: fade, speed: 1}  # kind: none, fade or canvas; speed: 2 is twice as fast, 0.5 half
