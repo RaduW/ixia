@@ -1,0 +1,40 @@
+# Vivarium. Show with `uv run ixia serve examples/vivarium/presentation.yaml` (it rebuilds on every save).
+# The earlier deck is in ../vivarium-old/.
+title: Vivarium
+
+resources:
+  main: presentation.md
+
+styles:
+  card:    "background: #f3f4f6; border-radius: 16px; padding: 0.8em 1em"                            # neutral
+  transparent:    "border-radius: 16px; padding: 0.8em 1em"                            # neutral
+  warning: "background: #fdecea; border: 1px solid #f3c2bd; border-radius: 16px; padding: 0.8em 1em"  # slightly red
+  info:    "background: #eaf2fd; border: 1px solid #c3d8f3; border-radius: 16px; padding: 0.8em 1em"  # pale blue, beside warning
+
+layouts:
+  top-bottom:                   # a card over another
+    areas: |
+      top
+      bottom
+    rows: 5fr 3fr
+    style: {top: transparent, bottom: warning}
+  left-right:                   # two cards side by side, the left one wider
+    areas: left right
+    columns: 5fr 2fr
+    style: {left: transparent, right: warning}
+  left-right-conclusion:                   # two cards side by side, the left one wider
+    areas: |
+      left right
+      conclusion conclusion
+    columns: 5fr 2fr
+    rows: 1fr auto
+    style: {left: transparent, right: warning, conclusion: info}
+
+slides:
+  - main.@start
+  - layout: left-right-conclusion        
+    left:    {section: main.@currentStatus, reveal: items}   # one item per click
+    right: main.@bottlenecks    # all at once, after the last item
+    conclusion: main.@conclusion
+    steps:  [right, conclusion]
+  - main.@end

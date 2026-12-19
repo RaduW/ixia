@@ -33,7 +33,7 @@ menu and status bars, shows the panel alone and saves nothing, so the study can'
 3. Show the deck (it builds, serves on http://127.0.0.1:7700/ and opens the browser):
 
    ```sh
-   uv run ixia serve examples/vivarium/talk.yaml
+   uv run ixia serve examples/vivarium-old/talk.yaml
    ```
 
    `ixia build` and opening `index.html` from disk still shows Vivarium, but the shell slides then only say

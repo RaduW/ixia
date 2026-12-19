@@ -304,7 +304,7 @@ connections at once, so put one Vivarium panel on a slide (next to text, an imag
 Ixia can't add its key script to a live page: Esc, PageDown and PageUp come back to the slides only if the page
 sends them (`parent.postMessage({ixia: "key", key}, "*")`, as Vivarium does in embed mode); otherwise a click
 beside the page gives the keys back. **`zoom`** lays a page out that much smaller and shows it that much larger
-(0.25–4), for an app whose text is too small on a shared screen. `examples/vivarium/` shows Vivarium live:
+(0.25–4), for an app whose text is too small on a shared screen. `examples/vivarium-old/` shows Vivarium live:
 `?study=<name>&panel=<title>&embed=1` shows one panel of a saved study alone, without Vivarium's menus.
 
 ## Terminal slides
@@ -394,7 +394,8 @@ or show it with `uv run ixia serve …` when it has terminals.
 | `fifo/` | Vivarium's FIFO material: a README as a slide, SVG drawings, a Mermaid diagram in Markdown, an animated page |
 | `layouts/` | layouts: columns, a centred title, regions with a diagram, an image and a terminal, zoomed text, cards (region styles), empty regions and empty cards, steps (pause, reveal, panels in turn), section ids and text written in the deck |
 | `terminal/` | a live terminal of herdr-core on several slides, at several zooms (needs the terminal `demo`) |
-| `vivarium/` | Vivarium panels live, terminals, and layouts mixing them (needs Vivarium, mock-smarty and `demo`; see its README) |
+| `vivarium/` | the new Vivarium presentation, being written (`presentation.yaml`) |
+| `vivarium-old/` | Vivarium panels live, terminals, and layouts mixing them (needs Vivarium, mock-smarty and `demo`; see its README) |
 
 ## Development
 

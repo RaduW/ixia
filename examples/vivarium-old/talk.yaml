@@ -1,7 +1,7 @@
 # Vivarium shown live in the slides, one panel each, from the project study "presentation study" (in
 # mock-smarty's studies), with a live terminal of herdr-core ("demo") before and after them, then slides that
 # put several of these on one slide with layouts. See README.md here
-# for what must be running; the deck is shown with `uv run ixia serve examples/vivarium/talk.yaml`.
+# for what must be running; the deck is shown with `uv run ixia serve examples/vivarium-old/talk.yaml`.
 title: Vivarium, live
 
 resources:
