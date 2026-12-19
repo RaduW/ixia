@@ -14,7 +14,7 @@ Filters are used to select interesting events
 - the last filter does not have an expression so it **always matches**
 ## Examples
 - `$.type == "http"` - selects http events
-- `$.method == "GET and "url" contains "/api/claims"` - selects `GET` requests at `/api/claims`
+- `$.method == "GET" and $.url contains "/api/claims"` - selects `GET` requests at `/api/claims`
 # The End <!-- @end -->
 ### Questions ?
 
