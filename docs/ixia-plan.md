@@ -280,6 +280,9 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   typos. A section can carry an id, an HTML comment at the end of its heading line or alone on the line
   below (`## Why queues <!-- @why -->`), referenced as `talk.@why`. It's invisible when rendered, including
   in Obsidian, unlike Pandoc's `{#why}`. Missing and duplicate ids are build errors. Heading references stay.
+  An id alone on its line that isn't right below a heading (a top-level HTML block, so not in code or a
+  list) starts a block of text without a heading, up to the next heading or block id; `talk.@conclusion`
+  shows it alone, and it stays part of its heading's section. An empty block is an error.
   `{text: "...", zoom: …}` holds Markdown in the deck file, for a slide or a region. `{section: talk.@pros, zoom: 1.5}` gives a
   section from a file a zoom. `zoom` on text works only in a region, relative to the slide's shared text size.
 - **Region styles:** `styles:` names CSS declarations (no `{ } <`). A layout's `style:` gives regions a

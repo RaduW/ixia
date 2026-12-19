@@ -89,6 +89,20 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
   id, just as `pre.## Introduction` is the file, a dot and a heading. The comment is invisible when the notes
   are rendered (Obsidian too). Ids are letters, digits, `-` and `_`. A missing id or one used twice in a file
   stops the build, listing the ids there are. `pre.## Introduction` still works, comment or not.
+- **Text without a heading:** an id alone on its line anywhere else (not right below a heading) starts a
+  block of text: the lines after it, up to the next heading or the next such id. `pre.@conclusion` shows
+  just that text, with no heading:
+
+  ```markdown
+  ## Problems <!-- @problems -->
+  …
+
+  <!-- @conclusion -->
+  **Review and checking** are now the bottlenecks.
+  ```
+
+  The block stays part of its heading's section, so `pre.@problems` still shows it too. An id inside code or
+  a list doesn't count.
 - **Inline text:** `text:` holds Markdown written in the deck file, for a slide or a region that doesn't
   deserve a section of its own. Images in it are relative to the deck file.
 - **Headings match forgivingly:** case, spacing and trailing punctuation don't count, and the first match

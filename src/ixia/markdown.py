@@ -183,33 +183,69 @@ def headings(md: MarkdownIt, text: str) -> list[Heading]:
 
 # A section's id, for references that survive a change of its heading's wording: an HTML comment at the end of
 # the heading's line, or alone on the line below it: `## Why queues <!-- @why -->`, referred to as `talk.@why`.
-# Invisible when rendered.
+# Invisible when rendered. Alone on a line anywhere else, it starts a block of text without a heading: the
+# lines after it, up to the next heading or the next such id (see text_blocks).
 _ID_COMMENT = re.compile(r"<!--\s*@([A-Za-z0-9_][A-Za-z0-9_-]*)\s*-->")
 
 
 def section_ids(md: MarkdownIt, text: str, where: str) -> dict[str, Heading]:
     """The sections that have an id, by id."""
+    return _ids(md, text, where)[0]
+
+
+def _ids(md: MarkdownIt, text: str, where: str) -> tuple[dict[str, Heading], dict[str, tuple[int, int]]]:
+    """Ids on headings (id -> heading), and ids that start a block of text (id -> its first and end line)."""
     lines = text.split("\n")
+    found_headings = headings(md, text)
     ids: dict[str, Heading] = {}
-    for h in headings(md, text):
+    used_lines: set[int] = set()  # lines whose id belongs to the heading above
+    for h in found_headings:
         found = _ID_COMMENT.search(lines[h.line])
         below = lines[h.line + 1].strip() if h.line + 1 < len(lines) else ""
         if found is None and (alone := _ID_COMMENT.fullmatch(below)):
             found = alone
+            used_lines.add(h.line + 1)
         if found is None:
             continue
         if found.group(1) in ids:
             raise BuildError(f"{where}: the id @{found.group(1)} is on two headings: “{ids[found.group(1)].text}” and “{h.text}”")
         ids[found.group(1)] = h
-    return ids
+
+    # An id alone on its line elsewhere (an HTML block of its own at the top level, so not in code or a list)
+    # starts a block, which runs to the next heading or block id.
+    starts = []
+    for token in md.parse(text, {}):
+        if token.type == "html_block" and token.level == 0 and token.map and token.map[0] not in used_lines:
+            alone = _ID_COMMENT.fullmatch(token.content.strip())
+            if alone:
+                starts.append((token.map[0], alone.group(1)))
+    stops = sorted([h.line for h in found_headings] + [line for line, _ in starts])
+    blocks: dict[str, tuple[int, int]] = {}
+    for line, name in starts:
+        if name in ids or name in blocks:
+            raise BuildError(f"{where}: the id @{name} is used twice")
+        end = next((stop for stop in stops if stop > line), len(lines))
+        blocks[name] = (line + 1, end)
+    return ids, blocks
 
 
 def find_section_by_id(md: MarkdownIt, text: str, section_id: str, where: str) -> str:
-    """The section whose heading carries `<!-- @section_id -->`, as find_section gives it."""
-    ids = section_ids(md, text, where)
+    """The section whose heading carries `<!-- @section_id -->`, as find_section gives it; or the block of text
+    that the id starts, alone on its line."""
+    ids, blocks = _ids(md, text, where)
+    if section_id in blocks:
+        start, end = blocks[section_id]
+        block = "\n".join(text.split("\n")[start:end]).strip("\n")
+        if not block.strip():
+            raise BuildError(f"{where}: the block @{section_id} holds no text (it runs to the next heading or id)")
+        return block + "\n"
     if section_id not in ids:
-        known = ", ".join(f"@{i}" for i in list(ids)[:12]) or "none (add `<!-- @id -->` after a heading)"
-        raise BuildError(f"{where}: no section with the id @{section_id}. Ids in the file: {known}")
+        names = [*ids, *blocks]
+        known = ", ".join(f"@{i}" for i in names[:12]) or "none (add `<!-- @id -->` after a heading, or alone above some text)"
+        hint = ""
+        if re.search(rf"<!--\s*{re.escape(section_id)}\s*-->", text):  # the id written without its @
+            hint = f" (the file has `<!-- {section_id} -->`, without the @: write `<!-- @{section_id} -->`)"
+        raise BuildError(f"{where}: no section with the id @{section_id}. Ids in the file: {known}{hint}")
     return _section(text, headings(md, text), ids[section_id])
 
 

@@ -449,6 +449,29 @@ def test_section_ids(tmp_path):
     assert "cheap" in layout["regions"][0]["html"] and "slow" not in layout["regions"][0]["html"]
 
 
+def test_text_blocks_by_id(tmp_path):
+    write(
+        tmp_path / "t.md",
+        "## Problems <!-- @problems -->\n\nintro\n\n<!-- @conclusion -->\n**Review** is the bottleneck.\n\n"
+        "<!-- @aside -->\nAn aside.\n\n<!-- pause -->\n\nLater.\n\n## Next\n<!-- @next -->\nnext text\n\n"
+        "<!-- @end -->\nThe end, without a heading.\n",
+    )
+    deck = write(
+        tmp_path / "d.yaml",
+        "resources: {t: t.md}\nslides:\n  - t.@conclusion\n  - t.@aside\n  - t.@end\n  - t.@problems\n  - t.@next\n"
+        "  - layout: {areas: a b}\n    a: t.@problems\n    b: {section: t.@conclusion, style: 'background: #eee'}\n",
+    )
+    build(deck, tmp_path / "out")
+    conclusion, aside, end, problems, nxt, layout = slides_of(tmp_path / "out")["slides"]
+    assert conclusion["html"].strip() == "<p><strong>Review</strong> is the bottleneck.</p>"  # no heading, up to the next id
+    assert "An aside." in aside["html"] and "Later." in aside["html"] and aside["steps"] == 1  # markers work in a block
+    assert "Next" not in aside["html"]  # a block ends at a heading
+    assert end["html"].strip() == "<p>The end, without a heading.</p>"  # up to the end of the file
+    assert "intro" in problems["html"] and "bottleneck" in problems["html"]  # a heading's section holds its blocks
+    assert "next text" in nxt["html"] and "The end" in nxt["html"]  # an id below a heading is still the heading's
+    assert "bottleneck" in layout["regions"][1]["html"] and "Problems" not in layout["regions"][1]["html"]
+
+
 @pytest.mark.parametrize(
     "markdown, ref, message",
     [
@@ -458,6 +481,11 @@ def test_section_ids(tmp_path):
         ("## A <!-- @a -->\n", "i.@a", "`i` is not a Markdown file"),
         ("## A <!-- @a -->\n", "t#a", "ids are written `t.@a`"),  # the old form
         ("## A <!-- #a -->\n", "t.@a", "no section with the id @a. Ids in the file: none"),
+        ("## A <!-- @a -->\n\n<!-- @a -->\ntext\n", "t.@a", "the id @a is used twice"),
+        ("<!-- @x -->\n<!-- @y -->\ntext\n", "t.@x", "the block @x holds no text"),
+        ("<!-- @x -->\n\n## Next\n", "t.@x", "the block @x holds no text"),
+        ("```\n<!-- @x -->\n```\n", "t.@x", "no section with the id @x"),  # in code: no id
+        ("## A\n\n<!-- x-->\ntext\n", "t.@x", "has `<!-- x -->`, without the @: write `<!-- @x -->`"),
     ],
 )
 def test_section_id_errors(tmp_path, markdown, ref, message):
