@@ -20,5 +20,22 @@ How to keep up with autmotatic code generation.
 <!-- @conclusion -->
 How can we speed up the bottlenecks ?
 
+## Understanding
+###  How to understnd software <!-- @understanding -->
+
+### met
+
+<!-- @methods -->
+- documentation
+- look at diagrams
+- read code
+
+### method speed
+
+<!-- @methodSpeed -->
+- slow and gets out of date
+- gets out of date 
+- very slow
+
 ## The End <!-- @end -->
 ### Questions ? 

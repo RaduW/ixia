@@ -33,8 +33,18 @@ layouts:
 slides:
   - main.@start
   - layout: left-right-conclusion        
-    left:    {section: main.@currentStatus, reveal: items}   # one item per click
-    right: main.@bottlenecks    # all at once, after the last item
+    left:    {section: main.@currentStatus, reveal: items}   
+    right: main.@bottlenecks  
     conclusion: main.@conclusion
     steps:  [right, conclusion]
+  - layout:
+      areas: |
+        title title
+        left right
+      rows: auto 1fr
+      columns: 1fr 1fr
+    title: main.@understanding
+    left: { section: main.@methods, reveal: items}
+    right: { section: main.@methodSpeed }
+    steps: [right]
   - main.@end
