@@ -20,7 +20,7 @@ layouts:
 slides:
   - talk.@intro
 
-  # ---- fit: auto: as large as fits; the zoom scales the limits (scale: min 2.5%, max 5.6%)
+  # ---- fit: auto: as large as fits; the zoom scales the limits (scale: min 2.5%, max 4%)
   - talk.@auto-sparse-1                          # grows to the ceiling
   - {section: talk.@auto-sparse-15, zoom: 1.5}   # its ceiling × 1.5: larger
   - talk.@auto-medium-1
@@ -50,3 +50,14 @@ slides:
     title: {text: "## Layout · manual × 1.2 · right auto"}
     left:  talk.@pros
     right: {section: talk.@cons, fit: auto}
+
+  # ---- a pane that doesn't fit: it scrolls on its own (the wheel or trackpad over it)
+  - layout: sides               # auto: the shared size shrinks to the floor first, then the left pane scrolls
+    title: {text: "## Scrolling · auto"}
+    left:  talk.@long
+    right: talk.@short
+  - layout: sides               # manual: no shrinking; the left pane scrolls at its own size
+    fit: manual
+    title: {text: "## Scrolling · manual"}
+    left:  talk.@long
+    right: talk.@short

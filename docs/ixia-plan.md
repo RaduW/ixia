@@ -111,7 +111,7 @@ the same on any screen. The defaults:
 ```yaml
 scale:
   min: 2.5%   # body text at least 27 px on a 1080 px-high screen: about 35 lines fit
-  max: 5.6%   # body text at most 60 px on a 1080 px-high screen (8% until December 2026: too large)
+  max: 4%     # body text at most 43 px on a 1080 px-high screen, as with fit: manual at zoom 1 (8% until December 2026: too large)
 ```
 
 - **Too dense** (filling the screen would need text below `min`): the slide is shown at `min` and scrolls
@@ -176,6 +176,10 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
 
 ## 6. Decided while building
 
+- **Scrolling in a layout:** a layout slide fits the screen, so only its panes scroll. ↓ ↑ scroll the pane
+  under the mouse if it overflows, or else the first that does (smoothly, unless motion is reduced or the
+  transition is `none`); the wheel scrolls the pane under it. A pane over by at most 3 px (an `auto` row's
+  rounding) gets `overflow: hidden`, so it never shows a scrollbar.
 - **Fit and zoom, an experiment:** `fit: auto | manual` and `zoom` at three levels: the presentation (a
   setting, deck or user config), a slide (`{section/text: …, fit, zoom}`; `fit:` and `zoom:` beside a layout
   slide's regions, so neither can name a region) and a pane. The nearest `fit` wins (pane, then slide, then

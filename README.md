@@ -76,7 +76,7 @@ fonts:                         # optional; by role: text, headings, code, termin
 
 scale:                         # optional; the body text's size, in % of the screen height
   min: 2.5%                    # denser slides scroll
-  max: 5.6%                    # sparser slides stop growing (a slide's zoom scales both, for that slide)
+  max: 4%                      # sparser slides stop growing (the size of fit: manual at zoom 1) (a slide's zoom scales both, for that slide)
 
 fit: auto                      # optional: auto (text as large as fits, within min and max) or manual (no
                                # fitting: the zoom sets the size; what doesn't fit scrolls); slides and panes
@@ -241,7 +241,9 @@ slides:
   to its content, so it suits a short title, not a paragraph.
 - **Sizes:** a layout slide fills the slide area. Its text regions share one font size: the largest within
   `scale` at which all of them fit, so two columns of text match. Text that doesn't fit even at
-  `scale.min` scrolls in its region (wheel or trackpad).
+  `scale.min` (or, with `fit: manual`, at its zoom) scrolls in its region: the wheel or trackpad over it, or
+  ↓ ↑, which scroll the pane under the mouse, or else the first one that doesn't fit. The slide itself never
+  scrolls. A region that is over by only a few pixels (rounding) shows no scrollbar.
 - **Images and diagrams** grow or shrink to fill their region, keeping their shape. **Pages and terminals**
   fill their region (`zoom` still makes them larger). A click in a terminal region gives it the keys; a click
   beside a page or terminal that has them takes them back.
@@ -297,7 +299,7 @@ layout slide, `steps:` gives the order of the panels:
 | → Space PageDown `n`, click | next step, or the next slide once this one is built (see "Steps") |
 | ← Backspace PageUp `p`, click on the left fifth | previous step, or the previous slide (built) |
 | Shift+→ Shift+← | next / previous slide, skipping steps |
-| ↓ ↑, wheel or trackpad | scroll a slide that doesn't fit (they don't change slides) |
+| ↓ ↑, wheel or trackpad | scroll a slide that doesn't fit, or a pane of a layout slide that doesn't (they don't change slides) |
 | Home End | first slide / last slide (built) |
 | a number, then Enter | jump to that slide (built) |
 | `f` | full screen |

@@ -20,7 +20,7 @@ SPEED_RANGE = (0.1, 10.0)  # transition speed: a multiplier on the built-in timi
 _FONTS = Path(__file__).parent / "player" / "fonts"
 
 DEFAULT_SCALE_MIN = 2.5  # body text, in % of the screen height
-DEFAULT_SCALE_MAX = 5.6  # was 8%: sparse slides stopped growing too late
+DEFAULT_SCALE_MAX = 4.0  # was 8%: sparse slides stopped growing too late; the same as fit: manual at zoom 1
 
 
 @dataclass

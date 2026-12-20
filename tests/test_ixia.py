@@ -196,7 +196,7 @@ def test_build(deck, tmp_path):
     assert '<link rel="icon" href="icon.svg"' in (out / "index.html").read_text()
     data = slides_of(out)
     assert data["title"] == "Test"
-    assert data["scale"] == {"min": 3.0, "max": 5.6}
+    assert data["scale"] == {"min": 3.0, "max": 4.0}
     kinds = [s["kind"] for s in data["slides"]]
     assert kinds == ["text", "text", "text", "diagram", "page", "image"]
     assert "Note text." in data["slides"][1]["html"]

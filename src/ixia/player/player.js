@@ -23,8 +23,9 @@
   const SPEED = data.transitionSpeed || 1;  // the deck's `transition: {speed: …}`: 2 is twice as fast
   const FADE_MS = 250 / SPEED, FLY_MS = 1100 / SPEED, FLY_FAR_MS = 1500 / SPEED, PAN_MS = 250 / SPEED;
   // fit "manual": the body text at zoom 1, a share of the screen height (to be tuned to suit a normal slide)
-  const MANUAL_SIZE = 0.04;
+  const MANUAL_SIZE = 0.04;  // the same as the default scale.max: auto and manual agree at zoom 1
   const DECK_ZOOM = data.zoom || 1;  // the presentation's `zoom`: × every slide's and region's text zoom
+  const SLACK = 3;  // px a region may overflow by without scrolling
   const GAP = 0.5;  // empty space between the pages of neighbouring slides, in pages
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -197,6 +198,14 @@
         fits(low);
       }
     }
+    // A region that overflows by only a rounding's worth (a region in an `auto` row reports a little more)
+    // shows no scrollbar: its overflow is hidden. One that really overflows scrolls.
+    s.parts.forEach(function (p) {
+      if (!p.region || p.kind === "page" || p.kind === "terminal") return;
+      p.region.style.overflow = "";
+      const extraY = p.region.scrollHeight - p.region.clientHeight, extraX = p.region.scrollWidth - p.region.clientWidth;
+      if (extraY <= SLACK && extraX <= SLACK) p.region.style.overflow = "hidden";
+    });
     s.parts.forEach(function (p) {
       if (p.kind !== "page" && p.kind !== "terminal") return;
       const room = inner(p.region), w = room.w, h = room.h;
@@ -584,8 +593,30 @@
     }, settle);
   }
 
-  // ↓ ↑ only scroll a slide that doesn't fit; they never step or change slides (→ ← n p do).
+  // A region of a layout slide whose text doesn't fit: the one under the mouse, or else the first.
+  let pointer = null;
+  deck.addEventListener("mousemove", function (e) { pointer = { x: e.clientX, y: e.clientY }; });
+
+  function overflowingRegion() {
+    const s = slides[current];
+    if (s.kind !== "layout") return null;
+    const scrolls = function (r) { return r && r.scrollHeight - r.clientHeight > SLACK && r.style.overflow !== "hidden"; };
+    const under = pointer && document.elementFromPoint(pointer.x, pointer.y);
+    const hovered = under && under.closest(".slide.current .region");
+    if (scrolls(hovered)) return hovered;
+    const part = s.parts.find(function (p) { return p.region && p.kind !== "page" && p.kind !== "terminal" && scrolls(p.region); });
+    return part ? part.region : null;
+  }
+
+  // ↓ ↑ scroll a slide that doesn't fit, or a region of a layout slide that doesn't; they never step or
+  // change slides (→ ← n p do).
   function scroll(direction) {
+    const region = overflowingRegion();
+    if (region) {
+      const smooth = !(reducedMotion && reducedMotion.matches) && transition() !== "none";
+      region.scrollBy({ top: direction * 0.4 * region.clientHeight, behavior: smooth ? "smooth" : "auto" });
+      return;
+    }
     if (!overflowing()) return;
     panTo(pan + direction * 0.4 * avail().h / fitScale(slides[current]), true);
   }

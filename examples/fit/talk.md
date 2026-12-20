@@ -122,3 +122,35 @@ Each slide says how its text is sized.
 - One more thing to run
 - Ordering needs care
 - Harder to debug
+
+## Long <!-- @long -->
+
+- Item 1: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 2: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 3: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 4: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 5: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 6: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 7: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 8: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 9: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 10: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 11: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 12: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 13: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 14: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 15: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 16: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 17: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 18: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 19: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 20: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 21: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 22: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 23: a long list in one pane, longer than the pane can hold at any allowed size
+- Item 24: a long list in one pane, longer than the pane can hold at any allowed size
+
+## Short <!-- @short -->
+
+- The other pane
+- Has little to say
