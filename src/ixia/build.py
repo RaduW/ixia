@@ -37,7 +37,7 @@ KINDS = {
 }
 
 URL_PREFIXES = ("http://", "https://")
-ZOOM_RANGE = (0.25, 4.0)
+ZOOM_RANGE = config.ZOOM_RANGE
 
 _HEADING_REF = re.compile(r"^(#{1,6})?\s*(.+?)\s*$", re.DOTALL)
 _REGION_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
@@ -75,6 +75,7 @@ class InlineText:
     zoom: float | None = None  # in a region: its size against the slide's other text; a whole slide: its size limits
     style: str | None = None  # in a layout region: CSS for the region, instead of the layout's
     reveal: str | None = None  # "items": its lists step item by item; "none": no steps (markers ignored)
+    fit: str | None = None  # "auto" or "manual", instead of the slide's or the deck's
 
 
 @dataclass
@@ -86,6 +87,7 @@ class ZoomedSection:
     zoom: float | None = None
     style: str | None = None  # CSS for the region, instead of the layout's
     reveal: str | None = None  # Markdown only: "items" or "none" (see InlineText)
+    fit: str | None = None  # Markdown only: "auto" or "manual" (see InlineText)
 
 
 @dataclass
@@ -119,6 +121,8 @@ class LayoutSlide:
     regions: dict[str, Reference | EmptyRegion]  # region name -> what it shows, as a plain slide would
     name: str | None  # the layout's name in `layouts:`, or None when drawn in the slide
     steps: list[list[str]] | None = None  # `steps:`: regions (or groups of them) appearing one click after another
+    zoom: float | None = None  # its text size: auto, it scales the limits of the fit; manual, it sets the size
+    fit: str | None = None  # "auto" or "manual" for this slide's regions, instead of the deck's `fit`
 
 
 @dataclass
@@ -188,7 +192,7 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
             # zoom on a whole slide scales its text's size limits (see `scale`)
             if shown.style is not None:
                 raise BuildError(f"{where}: `style` is for a layout region")
-            keep = isinstance(shown, InlineText) or shown.reveal or shown.zoom is not None
+            keep = isinstance(shown, InlineText) or shown.reveal or shown.zoom is not None or shown.fit
             slides.append(shown if keep else shown.ref)
             continue
         if isinstance(entry, dict) and len(entry) == 1:
@@ -249,7 +253,7 @@ def _layout(value: Any, styles: dict[str, str], where: str) -> Layout:
                 continue
             if not _REGION_NAME.match(name):
                 raise BuildError(f"{where}: `{name}` can't name a region (letters, digits, - and _, not first a digit)")
-            if name in ("layout", "steps"):
+            if name in ("layout", "steps", "zoom", "fit"):
                 raise BuildError(f"{where}: `{name}` can't name a region: a slide uses that key itself")
             cells.setdefault(name, []).append((r, c))
     if not cells:
@@ -310,7 +314,7 @@ def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], styles: dic
     regions: dict[str, Reference | EmptyRegion] = {}
     for key, ref in entry.items():
         key = str(key)
-        if key in ("layout", "steps"):
+        if key in ("layout", "steps", "zoom", "fit"):
             continue
         if key not in layout.regions:
             raise BuildError(f"{where}: `{key}` isn't a region of the layout ({', '.join(layout.regions)})")
@@ -331,7 +335,7 @@ def _layout_slide(entry: dict[str, Any], layouts: dict[str, Layout], styles: dic
             )
         regions[key] = ref.strip()
     steps = _steps(entry["steps"], layout, regions, where) if entry.get("steps") is not None else None
-    return LayoutSlide(layout, regions, name, steps)
+    return LayoutSlide(layout, regions, name, steps, _text_zoom(entry.get("zoom"), where), _fit(entry, where))
 
 
 def _steps(value: Any, layout: Layout, regions: dict[str, Any], where: str) -> list[list[str]]:
@@ -357,27 +361,38 @@ def _steps(value: Any, layout: Layout, regions: dict[str, Any], where: str) -> l
 
 
 def _inline_text(value: dict[str, Any], styles: dict[str, str], where: str) -> InlineText:
-    unknown = set(map(str, value)) - {"text", "zoom", "style", "reveal"}
+    unknown = set(map(str, value)) - {"text", "zoom", "style", "reveal", "fit"}
     if unknown:
-        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `text:`: zoom, style, reveal)")
+        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `text:`: zoom, style, reveal, fit)")
     text = value["text"]
     if not isinstance(text, (str, int, float)) or isinstance(text, bool) or not str(text).strip():
         raise BuildError(f"{where}: `text:` must hold Markdown, e.g. `text: \"## A title\"`")
     return InlineText(
-        str(text), _text_zoom(value.get("zoom"), where), _region_style(value, styles, where), _reveal(value, where)
+        str(text), _text_zoom(value.get("zoom"), where), _region_style(value, styles, where), _reveal(value, where),
+        _fit(value, where),
     )
 
 
 def _zoomed_section(value: dict[str, Any], styles: dict[str, str], where: str) -> ZoomedSection:
-    unknown = set(map(str, value)) - {"section", "zoom", "style", "reveal"}
+    unknown = set(map(str, value)) - {"section", "zoom", "style", "reveal", "fit"}
     if unknown:
-        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `section:`: zoom, style, reveal)")
+        raise BuildError(f"{where}: unknown keys: {', '.join(sorted(unknown))} (allowed with `section:`: zoom, style, reveal, fit)")
     ref = value["section"]
     if not isinstance(ref, str) or not ref.strip():
         raise BuildError(f"{where}: `section:` must be a reference, e.g. `talk.@pros`, `talk.## Pros` or `shell`")
     return ZoomedSection(
-        ref.strip(), _text_zoom(value.get("zoom"), where), _region_style(value, styles, where), _reveal(value, where)
+        ref.strip(), _text_zoom(value.get("zoom"), where), _region_style(value, styles, where), _reveal(value, where),
+        _fit(value, where),
     )
+
+
+def _fit(value: dict[str, Any], where: str) -> str | None:
+    fit = value.get("fit")
+    if fit is None:
+        return None
+    if fit not in config.FITS:
+        raise BuildError(f"{where}: `fit` is auto (as large as fits) or manual (its zoom sets its size), got {fit!r}")
+    return fit
 
 
 def _reveal(value: dict[str, Any], where: str) -> str | None:
@@ -567,8 +582,11 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
         nonlocal uses_mermaid, uses_terminals
         if isinstance(entry, ZoomedSection):
             zoomed = part(entry.ref, where, entry.reveal)
-            if entry.reveal is not None and zoomed["kind"] != "text":
-                raise BuildError(f"{where}: `reveal` is for Markdown; `{entry.ref}` is {_a(zoomed['kind'])}")
+            for option in ("reveal", "fit"):
+                if getattr(entry, option) is not None and zoomed["kind"] != "text":
+                    raise BuildError(f"{where}: `{option}` is for Markdown; `{entry.ref}` is {_a(zoomed['kind'])}")
+            if entry.fit is not None:
+                zoomed["fit"] = entry.fit
             if entry.zoom is not None and zoomed["kind"] != "text":
                 raise BuildError(
                     f"{where}: `section:` with a zoom is for Markdown; `{entry.ref}` is {_a(zoomed['kind'])} "
@@ -579,6 +597,8 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
             return zoomed
         if isinstance(entry, InlineText):
             inline: dict[str, Any] = {"ref": "text", **text(entry.text, deck.path, entry.reveal)}
+            if entry.fit is not None:
+                inline["fit"] = entry.fit
             if entry.zoom is not None:
                 inline["zoom"] = entry.zoom
             return inline
@@ -652,6 +672,10 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
                 "ref": entry.name or "layout",
                 "areas": [" ".join(row) for row in layout.areas],
             }
+            if entry.zoom is not None:
+                slide["zoom"] = entry.zoom
+            if entry.fit is not None:
+                slide["fit"] = entry.fit
             if layout.rows:
                 slide["rows"] = layout.rows
             if layout.columns:
@@ -684,6 +708,8 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
     data = {
         "title": deck.title,
         "scale": {"min": deck.settings.scale_min, "max": deck.settings.scale_max},
+        **({"fit": "manual"} if deck.settings.fit == "manual" else {}),
+        **({"zoom": deck.settings.zoom} if deck.settings.zoom != 1 else {}),
         "transition": deck.settings.transition,
         "slides": slides,
     }

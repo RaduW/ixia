@@ -1,0 +1,52 @@
+# Fit and zoom: the same kinds of slides sized automatically (fit: auto, the default) and by hand
+# (fit: manual), at a few zooms. Show with `uv run ixia serve examples/fit/talk.yaml`; it builds with
+# `ixia build` too. fit and zoom can be set for the presentation (beside slides:), a slide and a pane: the
+# nearest fit wins, the zooms multiply.
+title: Fit and zoom
+
+resources:
+  talk: talk.md
+
+fit: auto                       # the presentation's default (auto is also Ixia's default)
+zoom: 1                         # the presentation's zoom: × every slide's and pane's
+
+layouts:
+  sides:                        # a title over two panes
+    areas: |
+      title title
+      left  right
+    rows: auto 1fr
+
+slides:
+  - talk.@intro
+
+  # ---- fit: auto: as large as fits; the zoom scales the limits (scale: min 2.5%, max 5.6%)
+  - talk.@auto-sparse-1                          # grows to the ceiling
+  - {section: talk.@auto-sparse-15, zoom: 1.5}   # its ceiling × 1.5: larger
+  - talk.@auto-medium-1
+  - {section: talk.@auto-medium-07, zoom: 0.7}   # its ceiling × 0.7: smaller
+  - talk.@auto-dense-1                           # as large as fits: small
+
+  # ---- fit: manual: no fitting; the zoom sets the size
+  - {section: talk.@manual-sparse-1, fit: manual}             # the same size as any manual zoom-1 slide
+  - {section: talk.@manual-medium-1, fit: manual}
+  - {section: talk.@manual-medium-15, fit: manual, zoom: 1.5}
+  - {section: talk.@manual-medium-07, fit: manual, zoom: 0.7}
+  - {section: talk.@manual-dense-1, fit: manual}              # doesn't fit: scrolls (↓ ↑ or the wheel)
+
+  # ---- layouts
+  - layout: sides               # auto: the panes share one fitted size; a pane's zoom is relative to it
+    title: {text: "## Layout · auto · left 1.4, right 0.8"}
+    left:  {section: talk.@pros, zoom: 1.4}
+    right: {section: talk.@cons, zoom: 0.8}
+  - layout: sides               # manual: every pane at its own zoom
+    fit: manual
+    title: {text: "## Layout · manual · zoom 1, left 1.5"}
+    left:  {section: talk.@pros, zoom: 1.5}
+    right: talk.@cons
+  - layout: sides               # manual slide zoom 1.2 (× each pane's); the right pane fitted on its own
+    fit: manual
+    zoom: 1.2
+    title: {text: "## Layout · manual × 1.2 · right auto"}
+    left:  talk.@pros
+    right: {section: talk.@cons, fit: auto}

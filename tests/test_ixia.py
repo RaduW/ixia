@@ -196,7 +196,7 @@ def test_build(deck, tmp_path):
     assert '<link rel="icon" href="icon.svg"' in (out / "index.html").read_text()
     data = slides_of(out)
     assert data["title"] == "Test"
-    assert data["scale"] == {"min": 3.0, "max": 8.0}
+    assert data["scale"] == {"min": 3.0, "max": 5.6}
     kinds = [s["kind"] for s in data["slides"]]
     assert kinds == ["text", "text", "text", "diagram", "page", "image"]
     assert "Note text." in data["slides"][1]["html"]
@@ -879,4 +879,60 @@ def test_zoom_on_a_whole_text_slide(tmp_path):
     assert text["zoom"] == 0.8 and "zoom" not in plain
     write(tmp_path / "d.yaml", "resources: {t: t.md, i: i.png}\nslides: [{section: i, zoom: 2}]\n")
     with pytest.raises(BuildError, match="`section:` with a zoom is for Markdown"):
+        build(deck, tmp_path / "out")
+
+
+def test_fit_global_and_per_slide_and_region(tmp_path):
+    write(tmp_path / "t.md", "## A <!-- @a -->\n\ntext\n")
+    write(tmp_path / "i.png", "png")
+    deck = write(
+        tmp_path / "d.yaml",
+        """
+resources: {t: t.md, i: i.png}
+slides:
+  - t.A
+  - {section: t.@a, fit: manual, zoom: 1.2}
+  - {text: "# Hi", fit: auto}
+  - layout: 'a b c'
+    fit: manual
+    zoom: 1.1
+    a: t.@a
+    b: {section: t.@a, fit: auto, zoom: 0.9}
+    c: i
+""",
+    )
+    build(deck, tmp_path / "out")
+    data = slides_of(tmp_path / "out")
+    assert "fit" not in data  # auto, the default: built as before
+    plain, manual, auto, layout = data["slides"]
+    assert "fit" not in plain and (manual["fit"], manual["zoom"]) == ("manual", 1.2) and auto["fit"] == "auto"
+    assert (layout["fit"], layout["zoom"]) == ("manual", 1.1)
+    a, b, c = layout["regions"]
+    assert "fit" not in a and (b["fit"], b["zoom"]) == ("auto", 0.9) and "fit" not in c
+    assert "zoom" not in data  # the presentation's zoom, 1 by default
+    config = write(tmp_path / "config.yaml", "fit: manual\nzoom: 1.3\n")
+    build(deck, tmp_path / "out", config)
+    data = slides_of(tmp_path / "out")
+    assert (data["fit"], data["zoom"]) == ("manual", 1.3)  # the global defaults, from the user config
+
+
+@pytest.mark.parametrize(
+    "deck_text, message",
+    [
+        ("fit: snug\nslides: [t.A]", "`fit` is auto"),
+        ("slides: [{section: t.A, fit: snug}]", "`fit` is auto"),
+        ("slides: [{layout: 'a b', a: t.A, fit: tight}]", "`fit` is auto"),
+        ("slides: [{layout: 'a b', a: {section: i, fit: manual}}]", "`fit` is for Markdown; `i` is an image"),
+        ("scale: {size: 4%}\nslides: [t.A]", "unknown scale setting `size` \\(use min, max\\)"),
+        ("slides: [{layout: 'a b', a: t.A, zoom: 9}]", "zoom must be a number"),
+        ("slides: [{layout: 'a zoom', a: t.A}]", "`zoom` can't name a region"),
+        ("slides: [{layout: 'a fit', a: t.A}]", "`fit` can't name a region"),
+        ("zoom: 5\nslides: [t.A]", "zoom must be a number from 0.25 to 4"),
+    ],
+)
+def test_fit_errors(tmp_path, deck_text, message):
+    write(tmp_path / "t.md", "## A\n")
+    write(tmp_path / "i.png", "")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md, i: i.png}\n" + deck_text + "\n")
+    with pytest.raises(BuildError, match=message):
         build(deck, tmp_path / "out")

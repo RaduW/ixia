@@ -76,7 +76,12 @@ fonts:                         # optional; by role: text, headings, code, termin
 
 scale:                         # optional; the body text's size, in % of the screen height
   min: 2.5%                    # denser slides scroll
-  max: 8%                      # sparser slides stop growing (a slide's zoom scales both, for that slide)
+  max: 5.6%                    # sparser slides stop growing (a slide's zoom scales both, for that slide)
+
+fit: auto                      # optional: auto (text as large as fits, within min and max) or manual (no
+                               # fitting: the zoom sets the size; what doesn't fit scrolls); slides and panes
+                               # can say otherwise
+zoom: 1                        # optional: every slide's text size, × each slide's and pane's own zoom
 
 transition: fade               # optional: none, fade (the default) or canvas;
                                # with a speed: {kind: canvas, speed: 0.5} (half as fast; 2 is twice as fast)
@@ -125,7 +130,18 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
   [OFL 1.1](src/ixia/player/fonts/Inter.LICENSE)), and code in the system's monospace font. **Excalifont**,
   Excalidraw's hand-drawn font, is bundled too ([OFL 1.1](src/ixia/player/fonts/Excalifont.LICENSE)): ask for
   it by name (`text: Excalifont`, `headings: Excalifont`). A role left empty (`text:`) gets the system font.
-- **Settings for every deck** (`fonts`, `scale`, `vault`, `transition`) go in `~/.config/ixia/config.yaml`; the deck file
+- **Fit and zoom, at three levels:** `fit` and `zoom` can be set for the presentation (beside `slides:`, or in
+  the user config), for a slide (`{section: pre.@intro, fit: manual, zoom: 1.5}`, or `fit:` and `zoom:` beside
+  the regions of a layout slide) and for a pane (`left: {section: pre.@pros, fit: auto}`). The nearest `fit`
+  wins; the zooms multiply.
+  - `fit: auto` (the default): text is as large as fits, within `scale`; the zoom scales those limits, and in
+    a layout the fitted panes share one size (a pane's zoom is relative to it).
+  - `fit: manual`: no fitting. The text's size is a base (for now 4% of the screen height, to be tuned) ×
+    the zooms; what doesn't fit scrolls, on the slide or in its pane. In a layout, manual panes have their own
+    size and the auto ones still share theirs.
+  - Images, diagrams, pages and terminals fill their space either way (a page's or terminal's zoom is on its
+    resource).
+- **Settings for every deck** (`fonts`, `scale`, `vault`, `transition`, `fit`) go in `~/.config/ixia/config.yaml`; the deck file
   overrides them.
 
 ## Layouts
@@ -392,6 +408,7 @@ or show it with `uv run ixia serve …` when it has terminals.
 | Folder | Shows |
 |---|---|
 | `demo/` | the basics: sparse and dense slides, highlighted code, a table, diagrams, images, embedded pages, a code font, the `canvas` transition |
+| `fit/` | fit: auto and manual side by side, at a few zooms: text slides (sparse, medium, dense) and layouts with mixed panes |
 | `fifo/` | Vivarium's FIFO material: a README as a slide, SVG drawings, a Mermaid diagram in Markdown, an animated page |
 | `layouts/` | layouts: columns, a centred title, regions with a diagram, an image and a terminal, zoomed text, cards (region styles), empty regions and empty cards, steps (pause, reveal, panels in turn), section ids and text written in the deck |
 | `terminal/` | a live terminal of herdr-core on several slides, at several zooms (needs the terminal `demo`) |

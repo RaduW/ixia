@@ -11,14 +11,16 @@ from ixia import BuildError
 
 FONT_ROLES = ("text", "headings", "code", "terminal")
 FONT_FILE_SUFFIXES = {".woff2": "woff2", ".woff": "woff", ".ttf": "truetype", ".otf": "opentype"}
-SETTING_KEYS = ("fonts", "scale", "vault", "transition")
+SETTING_KEYS = ("fonts", "scale", "vault", "transition", "fit", "zoom")
+ZOOM_RANGE = (0.25, 4.0)  # the presentation's zoom, a slide's and a region's
+FITS = ("auto", "manual")  # auto: text as large as fits, within scale.min/max; manual: zoom × a base size
 TRANSITIONS = ("none", "fade", "canvas")
 SPEED_RANGE = (0.1, 10.0)  # transition speed: a multiplier on the built-in timings
 
 _FONTS = Path(__file__).parent / "player" / "fonts"
 
 DEFAULT_SCALE_MIN = 2.5  # body text, in % of the screen height
-DEFAULT_SCALE_MAX = 8.0
+DEFAULT_SCALE_MAX = 5.6  # was 8%: sparse slides stopped growing too late
 
 
 @dataclass
@@ -52,6 +54,8 @@ class Settings:
     fonts: dict[str, Font] = field(default_factory=default_fonts)
     scale_min: float = DEFAULT_SCALE_MIN
     scale_max: float = DEFAULT_SCALE_MAX
+    fit: str = "auto"
+    zoom: float = 1.0  # every slide's text size: × each slide's and region's own zoom
     vault: Path | None = None
     transition: str = "fade"
     transition_speed: float = 1.0  # 2: twice as fast, 0.5: half as fast
@@ -123,6 +127,18 @@ def apply_settings(settings: Settings, data: dict[str, Any], base_dir: Path, sou
             settings.scale_min = parse_percent(scale["min"], f"{source}: scale.min")
         if "max" in scale:
             settings.scale_max = parse_percent(scale["max"], f"{source}: scale.max")
+
+    if "zoom" in data and data["zoom"] is not None:
+        zoom, (low, high) = data["zoom"], ZOOM_RANGE
+        if isinstance(zoom, bool) or not isinstance(zoom, (int, float)) or not low <= zoom <= high:
+            raise BuildError(f"{source}: zoom must be a number from {low} to {high:g}, got {zoom!r}")
+        settings.zoom = float(zoom)
+
+    if "fit" in data and data["fit"] is not None:
+        fit = str(data["fit"]).strip().lower()
+        if fit not in FITS:
+            raise BuildError(f"{source}: `fit` is auto (text as large as fits) or manual (its zoom sets its size), got `{data['fit']}`")
+        settings.fit = fit
 
     if "transition" in data and data["transition"] is not None:
         # `transition: canvas`, or `transition: {kind: canvas, speed: 0.5}`; each sets only what it gives

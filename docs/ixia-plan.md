@@ -111,7 +111,7 @@ the same on any screen. The defaults:
 ```yaml
 scale:
   min: 2.5%   # body text at least 27 px on a 1080 px-high screen: about 35 lines fit
-  max: 8%     # body text at most 86 px on a 1080 px-high screen
+  max: 5.6%   # body text at most 60 px on a 1080 px-high screen (8% until December 2026: too large)
 ```
 
 - **Too dense** (filling the screen would need text below `min`): the slide is shown at `min` and scrolls
@@ -175,6 +175,15 @@ talk/
 Later, not now: rebuilding and reloading on file changes; export to PDF or images; an Obsidian plugin.
 
 ## 6. Decided while building
+
+- **Fit and zoom, an experiment:** `fit: auto | manual` and `zoom` at three levels: the presentation (a
+  setting, deck or user config), a slide (`{section/text: …, fit, zoom}`; `fit:` and `zoom:` beside a layout
+  slide's regions, so neither can name a region) and a pane. The nearest `fit` wins (pane, then slide, then
+  presentation); the zooms multiply. Manual text is `MANUAL_SIZE` (a constant in the player, 4% of the screen
+  height for now, to be tuned until zoom 1 suits a normal slide) × the zooms, unfitted; overflow scrolls.
+  Auto keeps the fit, the zooms scaling its limits; in a layout, manual panes are sized alone and the auto
+  ones share the fitted size. One value, the zoom, sets a manual size: no separate size setting. Built data
+  gains `fit` and `zoom` only where they're given (and the presentation's only when not the default).
 
 - **Steps:** both files can say them. The Markdown has `<!-- pause -->` (the next block starts a step) and
   `<!-- reveal -->` (the next list's top-level items, one step each); the deck file has `reveal: items | none`

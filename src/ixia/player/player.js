@@ -22,6 +22,9 @@
   const MARGIN_X = 0.04, MARGIN_Y = 0.05;  // of the screen, on each side
   const SPEED = data.transitionSpeed || 1;  // the deck's `transition: {speed: …}`: 2 is twice as fast
   const FADE_MS = 250 / SPEED, FLY_MS = 1100 / SPEED, FLY_FAR_MS = 1500 / SPEED, PAN_MS = 250 / SPEED;
+  // fit "manual": the body text at zoom 1, a share of the screen height (to be tuned to suit a normal slide)
+  const MANUAL_SIZE = 0.04;
+  const DECK_ZOOM = data.zoom || 1;  // the presentation's `zoom`: × every slide's and region's text zoom
   const GAP = 0.5;  // empty space between the pages of neighbouring slides, in pages
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -86,8 +89,10 @@
       grid.style.gridTemplateColumns = spec.columns || "repeat(" + columns + ", minmax(0, 1fr))";
       const parts = spec.regions.map(function (r) {
         const part = makePart(r);
-        // text with a zoom: that much larger (or smaller) than the slide's other text
-        if (r.kind === "text" && r.zoom) part.content.style.fontSize = "calc(var(--base) * " + r.zoom + ")";
+        // fit: the region's own, or the slide's, or the deck's
+        part.fit = r.fit || spec.fit || data.fit || "auto";
+        // fitted text with a zoom: that much larger (or smaller) than the slide's other fitted text
+        if (r.kind === "text" && r.zoom && part.fit === "auto") part.content.style.fontSize = "calc(var(--base) * " + r.zoom + ")";
         part.region = el("div", "region region-" + r.kind + (r.center ? " center" : ""));
         part.region.style.gridArea = r.name;
         if (r.step) part.region.dataset.ixiaStep = r.step;  // the region appears at this step
@@ -96,9 +101,10 @@
         grid.appendChild(part.region);
         return part;
       });
-      s = { content: grid, kind: "layout", parts: parts, zoom: 1 };
+      s = { content: grid, kind: "layout", parts: parts, zoom: spec.zoom || 1 };
     } else {
       s = makePart(spec);
+      s.fit = spec.fit || data.fit || "auto";
       s.parts = [s];  // a plain slide is its own one part
     }
     slide.appendChild(s.content);
@@ -161,7 +167,12 @@
     s.content.style.width = a.w + "px";
     s.content.style.height = a.h + "px";
     s.content.style.gap = Math.round(a.h * 0.035) + "px " + Math.round(a.w * 0.045) + "px";  // rows, columns
-    const texts = s.parts.filter(function (p) { return p.kind === "text"; });
+    // Manual text: its zoom (× the slide's) sets its size; what doesn't fit scrolls in its region.
+    s.parts.forEach(function (p) {
+      if (p.kind === "text" && p.fit === "manual") p.content.style.fontSize = MANUAL_SIZE * window.innerHeight * DECK_ZOOM * s.zoom * p.zoom + "px";
+    });
+    // Fitted text shares one size: the largest at which all of it fits.
+    const texts = s.parts.filter(function (p) { return p.kind === "text" && p.fit !== "manual"; });
     if (texts.length) {
       const fits = function (px) {
         s.content.style.setProperty("--base", px + "px");
@@ -174,7 +185,8 @@
           return p.content.offsetHeight <= room.h + 1 && p.content.scrollWidth <= room.w + 1;
         });
       };
-      let low = (data.scale.min / 100) * window.innerHeight, high = (data.scale.max / 100) * window.innerHeight;
+      const z = DECK_ZOOM * s.zoom;
+      let low = (data.scale.min / 100) * window.innerHeight * z, high = (data.scale.max / 100) * window.innerHeight * z;
       if (!fits(high)) {
         if (fits(low)) {
           for (let k = 0; k < 14; k++) {
@@ -199,10 +211,13 @@
   function fitScale(s) {
     const a = avail();
     let scale = Math.min(a.w / s.w, a.h / s.h);
-    if (s.kind === "text") {
+    if (s.kind === "text" && s.fit === "manual") {
+      // No fitting: the slide's zoom sets its body text's size; what doesn't fit scrolls.
+      scale = MANUAL_SIZE * window.innerHeight / base * DECK_ZOOM * s.zoom;
+    } else if (s.kind === "text") {
       // The limits are on the body text: a share of the screen height; a slide's zoom scales them.
-      const min = (data.scale.min / 100) * window.innerHeight / base * s.zoom;
-      const max = (data.scale.max / 100) * window.innerHeight / base * s.zoom;
+      const min = (data.scale.min / 100) * window.innerHeight / base * DECK_ZOOM * s.zoom;
+      const max = (data.scale.max / 100) * window.innerHeight / base * DECK_ZOOM * s.zoom;
       scale = Math.min(Math.max(scale, min), max);
     }
     return scale;
