@@ -284,7 +284,9 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   list) starts a block of text without a heading, up to the next heading or block id; `talk.@conclusion`
   shows it alone, and it stays part of its heading's section. An empty block is an error.
   `{text: "...", zoom: …}` holds Markdown in the deck file, for a slide or a region. `{section: talk.@pros, zoom: 1.5}` gives a
-  section from a file a zoom. `zoom` on text works only in a region, relative to the slide's shared text size.
+  section from a file a zoom. In a region, `zoom` is relative to the slide's shared text size. On a whole
+  text slide, which is fitted to the screen, it scales that slide's `scale` limits instead: a sparse slide
+  grows up to zoom × the ceiling, and a dense one shrinks to no less than zoom × the floor before scrolling.
 - **Region styles:** `styles:` names CSS declarations (no `{ } <`). A layout's `style:` gives regions a
   style's name or CSS, and a slide's `{section: …, style: …}` or `{text: …, style: …}` replaces it for that
   region. The CSS goes into the region's `style` attribute. The player measures inside the padding (the

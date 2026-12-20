@@ -200,9 +200,9 @@
     const a = avail();
     let scale = Math.min(a.w / s.w, a.h / s.h);
     if (s.kind === "text") {
-      // The limits are on the body text: a share of the screen height.
-      const min = (data.scale.min / 100) * window.innerHeight / base;
-      const max = (data.scale.max / 100) * window.innerHeight / base;
+      // The limits are on the body text: a share of the screen height; a slide's zoom scales them.
+      const min = (data.scale.min / 100) * window.innerHeight / base * s.zoom;
+      const max = (data.scale.max / 100) * window.innerHeight / base * s.zoom;
       scale = Math.min(Math.max(scale, min), max);
     }
     return scale;

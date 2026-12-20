@@ -530,7 +530,6 @@ slides:
 @pytest.mark.parametrize(
     "slides, message",
     [
-        ("[{text: '# A', zoom: 2}]", "`zoom` on text is for a layout region"),
         ("[{text: '# A', size: 2}]", "unknown keys: size"),
         ("[{text: ''}]", "`text:` must hold Markdown"),
         ("[{layout: 'a b', a: {text: '# A', zoom: 9}}]", "zoom must be a number from 0.25 to 4"),
@@ -563,7 +562,6 @@ def test_zoomed_sections(tmp_path):
 @pytest.mark.parametrize(
     "slides, message",
     [
-        ("[{section: t.@pros, zoom: 2}]", "`zoom` on a section is for a layout region"),
         ("[{layout: 'a b', a: {section: i, zoom: 2}}]", "`i` is an image"),
         ("[{layout: 'a b', a: {section: t.@pros, size: 2}}]", "unknown keys: size"),
         ("[{layout: 'a b', a: {section: t.@nope, zoom: 2}}]", "region `a` `t.@nope`.*no section with the id @nope"),
@@ -864,4 +862,21 @@ def test_step_errors(tmp_path, slide, message):
     write(tmp_path / "i.png", "")
     deck = write(tmp_path / "d.yaml", f"resources: {{t: t.md, i: i.png}}\nslides: [{slide}]\n")
     with pytest.raises(BuildError, match=message):
+        build(deck, tmp_path / "out")
+
+
+def test_zoom_on_a_whole_text_slide(tmp_path):
+    write(tmp_path / "t.md", "## Pros <!-- @pros -->\n\n- cheap\n")
+    write(tmp_path / "i.png", "png")
+    deck = write(
+        tmp_path / "d.yaml",
+        "resources: {t: t.md, i: i.png}\nslides:\n  - {section: t.@pros, zoom: 1.5}\n  - {text: '# Hi', zoom: 0.8}\n"
+        "  - {section: t.@pros}\n",
+    )
+    build(deck, tmp_path / "out")
+    section, text, plain = slides_of(tmp_path / "out")["slides"]
+    assert (section["kind"], section["zoom"], section["ref"]) == ("text", 1.5, "t.@pros")
+    assert text["zoom"] == 0.8 and "zoom" not in plain
+    write(tmp_path / "d.yaml", "resources: {t: t.md, i: i.png}\nslides: [{section: i, zoom: 2}]\n")
+    with pytest.raises(BuildError, match="`section:` with a zoom is for Markdown"):
         build(deck, tmp_path / "out")

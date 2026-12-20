@@ -72,7 +72,7 @@ class InlineText:
     """Markdown written in the deck file: `{text: "## A title\\n…", zoom: 1.2}`."""
 
     text: str
-    zoom: float | None = None  # in a layout region: this text's size against the slide's other text
+    zoom: float | None = None  # in a region: its size against the slide's other text; a whole slide: its size limits
     style: str | None = None  # in a layout region: CSS for the region, instead of the layout's
     reveal: str | None = None  # "items": its lists step item by item; "none": no steps (markers ignored)
 
@@ -185,12 +185,11 @@ def load_deck(path: Path, user_config: Path | None) -> Deck:
         if isinstance(entry, dict) and ("text" in entry or "section" in entry):
             where = f"{path}: slide {n}"
             shown = _inline_text(entry, styles, where) if "text" in entry else _zoomed_section(entry, styles, where)
-            what = "text" if "text" in entry else "a section"
-            if shown.zoom is not None:
-                raise BuildError(f"{where}: `zoom` on {what} is for a layout region (a text slide is fitted to the screen)")
+            # zoom on a whole slide scales its text's size limits (see `scale`)
             if shown.style is not None:
                 raise BuildError(f"{where}: `style` is for a layout region")
-            slides.append(shown if isinstance(shown, InlineText) or shown.reveal else shown.ref)
+            keep = isinstance(shown, InlineText) or shown.reveal or shown.zoom is not None
+            slides.append(shown if keep else shown.ref)
             continue
         if isinstance(entry, dict) and len(entry) == 1:
             # YAML reads `- pre.## Lifecycle: the end` as a mapping; a heading may well hold ": ".

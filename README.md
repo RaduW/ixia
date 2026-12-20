@@ -59,6 +59,7 @@ slides:                        # one resource per slide, in order
   - pre.# First Chapter
   - pre.### Another Slide
   - pre                        # a whole Markdown file
+  - {section: pre.@intro, zoom: 1.5}   # this slide's text may be 1.5× larger (its scale limits × 1.5)
   - img1                       # an image
   - dia1                       # a diagram
   - ani                        # an embedded page
@@ -75,7 +76,7 @@ fonts:                         # optional; by role: text, headings, code, termin
 
 scale:                         # optional; the body text's size, in % of the screen height
   min: 2.5%                    # denser slides scroll
-  max: 8%                      # sparser slides stop growing
+  max: 8%                      # sparser slides stop growing (a slide's zoom scales both, for that slide)
 
 transition: fade               # optional: none, fade (the default) or canvas;
                                # with a speed: {kind: canvas, speed: 0.5} (half as fast; 2 is twice as fast)
