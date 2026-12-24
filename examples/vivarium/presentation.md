@@ -293,15 +293,14 @@ from docs
 ## Kafka messages <!-- @kafka -->
 <!-- reveal -->
 - The same idea: topic, key, headers, value
-- ▶ sends to the real broker
-- Play a service that isn't there, or send what should never arrive
+- ▶ sends a kafka message to the specified topic
 
 ## Notes <!-- @notes -->
 <!-- reveal -->
 - Markdown, formatted as you type
 - Mermaid diagrams
 - Code blocks: JSON, Kotlin, SQL and more
-- For what doesn't run: the why, the open questions
+- General documentation you want to write during exploration
 
 ## Now fuse them into one story <!-- @fuse -->
 
@@ -310,10 +309,12 @@ from docs
 - **Request**: makes it happen
 - **Events**: show what happened
 - **Query**: shows the new state
-- **Bucket**: shows the file
+- **Bucket**: shows the files
 
 <!-- pause -->
-**One story:** values pass from step to step. Read it as documentation, run it as a test.
+**One story:** values can be extracted from a step and pass down to be used by other steps. 
+
+A story can be read as documentation or run as a test.
 
 ## Live demo <!-- @demo -->
 Switch to Vivarium: [localhost:5173](http://localhost:5173)
