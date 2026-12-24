@@ -21,12 +21,12 @@ How to keep up with autmotatic code generation.
 How can we speed up the bottlenecks ?
 
 ## Understanding
-###  How to understnd software <!-- @understanding -->
+###  How to understand software <!-- @understanding -->
 
 ### met
 
 <!-- @methods -->
-- documentation
+- read documentation
 - look at diagrams
 - read code
 
