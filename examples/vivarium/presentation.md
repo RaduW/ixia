@@ -281,7 +281,7 @@ from docs
 
 <!-- reveal -->
 - The listing: names, sizes and dates, not the contents
-- The same SQL skills, for files
+- You can select a subdirectory when you specify the bucket
 
 ## HTTP requests <!-- @http -->
 <!-- reveal -->
@@ -323,7 +323,7 @@ Switch to Vivarium: [localhost:5173](http://localhost:5173)
 - Coding agents bring **new challenges and accentuate existing ones:** how do we stay on top and resolve the bottlenecks?
 - Luckily, it is **easier than ever to create tools** that help us understand, test and prove that software works as intended
 - Claude already creates **disposable scripts and programs** during implementation, on our behalf
-- We should invest deliberate effort in **reusable tools,** 
+- We can invest some effort in **reusable tools,** 
 
 # The End <!-- @end -->
 
