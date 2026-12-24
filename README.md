@@ -414,7 +414,7 @@ or show it with `uv run ixia serve …` when it has terminals.
 | `fifo/` | Vivarium's FIFO material: a README as a slide, SVG drawings, a Mermaid diagram in Markdown, an animated page |
 | `layouts/` | layouts: columns, a centred title, regions with a diagram, an image and a terminal, zoomed text, cards (region styles), empty regions and empty cards, steps (pause, reveal, panels in turn), section ids and text written in the deck |
 | `terminal/` | a live terminal of herdr-core on several slides, at several zooms (needs the terminal `demo`) |
-| `vivarium/` | the new Vivarium presentation, being written (`presentation.yaml`) |
+| `vivarium/` | the Vivarium presentation (`presentation.yaml`): cards, steps, a live console, Vivarium panel by panel (see its README) |
 | `vivarium-old/` | Vivarium panels live, terminals, and layouts mixing them (needs Vivarium, mock-smarty and `demo`; see its README) |
 
 ## Development

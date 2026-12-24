@@ -1,0 +1,31 @@
+@claim = CL-2026-112001
+
+### A document was added
+topic: document-added
+key: {{claim}}
+header eventType: DocumentAdded
+
+{
+  "documentId": "{{$uuid}}",
+  "claimNumber": "{{claim}}",
+  "documentType": "PHOTO",
+  "fileName": "damage.jpg",
+  "contentType": "image/jpeg",
+  "sizeBytes": 245760,
+  "uploadedBy": "vivarium-tour"
+}
+
+### The same, for a claim nobody knows
+topic: document-added
+key: CL-2026-999999
+header eventType: DocumentAdded
+
+{
+  "documentId": "{{$uuid}}",
+  "claimNumber": "CL-2026-999999",
+  "documentType": "PHOTO",
+  "fileName": "ghost.jpg",
+  "contentType": "image/jpeg",
+  "sizeBytes": 1024,
+  "uploadedBy": "vivarium-tour"
+}

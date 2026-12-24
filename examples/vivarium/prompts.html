@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prompts</title>
+<style>
+/* The prompts are the text of the <pre>s: edit them there. Copy puts one on the clipboard. */
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px; background: #f3f4f6; color: #16191d; font: 17px/1.45 Inter, system-ui, sans-serif; }
+h1 { font-size: 26px; line-height: 1.15; margin: 0 0 16px; }
+section { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+h2 { font-size: 18px; margin: 0; }
+button { font: 600 15px inherit; font-family: inherit; min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #2f5bd3; color: #fff; cursor: pointer; }
+button.done { background: #1f8a4c; }
+pre { margin: 0; white-space: pre-wrap; font: inherit; color: #3b434b; }
+</style>
+</head>
+<body>
+<h1>Ask for a study</h1>
+
+<section>
+<header><h2>A document is archived</h2><button>Copy</button></header>
+<pre>Create a Vivarium study named "document-archived" about how mock-smarty (~/dev/mock-smarty) archives a claim's document in the DMS.
+
+Show the whole path: a document is uploaded to an open claim, then archived. For each step show the call, the rows, the messages and the file it leaves behind. End with archiving the same document twice.
+
+Follow the skill in ~/dev/vivarium/skills/vivarium-study/SKILL.md and check the study when you're done.</pre>
+</section>
+
+<section>
+<header><h2>A closed claim</h2><button>Copy</button></header>
+<pre>Then create a second one, "closed-claim": what happens when a document is sent to a claim that is already rejected or paid?</pre>
+</section>
+
+<script>
+for (const button of document.querySelectorAll("button")) {
+  button.onclick = async () => {
+    const pre = button.closest("section").querySelector("pre");
+    try { await navigator.clipboard.writeText(pre.textContent); }
+    catch {  // no clipboard access: select the text and copy that
+      getSelection().selectAllChildren(pre);
+      document.execCommand("copy");
+    }
+    button.textContent = "Copied"; button.className = "done";
+    setTimeout(() => { button.textContent = "Copy"; button.className = ""; }, 2000);
+  };
+}
+</script>
+</body>
+</html>

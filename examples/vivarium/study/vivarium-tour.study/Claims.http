@@ -1,0 +1,24 @@
+@claims = {{service.smarty-claims}}
+@documents = {{service.smarty-document-provider}}
+
+### The newest open claim
+GET {{claims}}/api/claims?status=OPEN&size=1
+Accept: application/json
+
+> @claim = $.items[0].claimNumber
+> @policy = $.items[0].policyNumber
+
+### That claim's documents
+GET {{documents}}/api/claims/{{claim}}/documents
+Accept: application/json
+
+### Report a new claim on the same policy
+POST {{claims}}/api/claims
+Content-Type: application/json
+
+{
+  "policyNumber": "{{policy}}",
+  "lossDate": "2026-12-01",
+  "description": "Water damage in the kitchen",
+  "estimatedAmount": 1200
+}

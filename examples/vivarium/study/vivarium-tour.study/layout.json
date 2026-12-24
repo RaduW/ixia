@@ -1,0 +1,323 @@
+{
+  "version": 1,
+  "layout": {
+    "grid": {
+      "root": {
+        "type": "branch",
+        "size": 800,
+        "data": [
+          {
+            "type": "branch",
+            "size": 700,
+            "data": [
+              {
+                "type": "leaf",
+                "size": 400,
+                "data": {
+                  "views": [
+                    "events:all",
+                    "events:list",
+                    "events:table",
+                    "events:first"
+                  ],
+                  "activeView": "events:all",
+                  "id": "1"
+                }
+              },
+              {
+                "type": "leaf",
+                "size": 400,
+                "data": {
+                  "views": [
+                    "story:A document is added",
+                    "notes:Why two topics"
+                  ],
+                  "activeView": "story:A document is added",
+                  "id": "2"
+                }
+              }
+            ]
+          },
+          {
+            "type": "branch",
+            "size": 700,
+            "data": [
+              {
+                "type": "leaf",
+                "size": 400,
+                "data": {
+                  "views": [
+                    "query:All claims",
+                    "query:Claims and policies",
+                    "query:Claim documents"
+                  ],
+                  "activeView": "query:All claims",
+                  "id": "3"
+                }
+              },
+              {
+                "type": "leaf",
+                "size": 400,
+                "data": {
+                  "views": [
+                    "requests:Claims",
+                    "kafka:Document added",
+                    "http-responses",
+                    "kafka-messages"
+                  ],
+                  "activeView": "requests:Claims",
+                  "id": "4"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "width": 1400,
+      "height": 800,
+      "orientation": "HORIZONTAL"
+    },
+    "panels": {
+      "events:all": {
+        "id": "events:all",
+        "contentComponent": "events",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "All events",
+        "params": {
+          "filterRules": [
+            {
+              "id": "clients",
+              "action": "hide",
+              "enabled": true,
+              "expression": "$.type == \"log\" and $.logger =~ /^o\\.a\\.k/"
+            }
+          ]
+        }
+      },
+      "events:list": {
+        "id": "events:list",
+        "contentComponent": "events",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "Document events",
+        "params": {
+          "view": "all",
+          "filterRules": [
+            {
+              "id": "added",
+              "action": "show",
+              "enabled": true,
+              "expression": "$.topic == \"document-added\""
+            },
+            {
+              "id": "modified",
+              "action": "show",
+              "enabled": true,
+              "expression": "$.topic == \"document-modified\""
+            }
+          ],
+          "filterFallback": "hide"
+        }
+      },
+      "events:table": {
+        "id": "events:table",
+        "contentComponent": "events",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "As a table",
+        "params": {
+          "view": "table",
+          "columns": [
+            {
+              "id": "Topic",
+              "name": "Topic",
+              "path": "$.topic"
+            },
+            {
+              "id": "Claim",
+              "name": "Claim",
+              "path": "$.key"
+            },
+            {
+              "id": "File",
+              "name": "File",
+              "path": "$.payload.fileName"
+            },
+            {
+              "id": "Offset",
+              "name": "Offset",
+              "path": "$.offset"
+            }
+          ],
+          "filterRules": [
+            {
+              "id": "added",
+              "action": "show",
+              "enabled": true,
+              "expression": "$.topic == \"document-added\""
+            },
+            {
+              "id": "modified",
+              "action": "show",
+              "enabled": true,
+              "expression": "$.topic == \"document-modified\""
+            }
+          ],
+          "filterFallback": "hide"
+        }
+      },
+      "events:first": {
+        "id": "events:first",
+        "contentComponent": "events",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "First only",
+        "params": {
+          "view": "first",
+          "filterRules": [
+            {
+              "id": "added",
+              "action": "show",
+              "enabled": true,
+              "expression": "$.topic == \"document-added\""
+            },
+            {
+              "id": "modified",
+              "action": "show",
+              "enabled": true,
+              "expression": "$.topic == \"document-modified\""
+            }
+          ],
+          "filterFallback": "hide"
+        }
+      },
+      "story:A document is added": {
+        "id": "story:A document is added",
+        "contentComponent": "story",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "A document is added",
+        "params": {
+          "file": "A document is added.story.md"
+        }
+      },
+      "notes:Why two topics": {
+        "id": "notes:Why two topics",
+        "contentComponent": "notes",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "Why two topics",
+        "params": {
+          "file": "Why two topics.md"
+        }
+      },
+      "query:All claims": {
+        "id": "query:All claims",
+        "contentComponent": "query",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "All claims",
+        "params": {
+          "file": "All claims.sql",
+          "mode": "run"
+        }
+      },
+      "query:Claims and policies": {
+        "id": "query:Claims and policies",
+        "contentComponent": "query",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "Claims and policies",
+        "params": {
+          "file": "Claims and policies.sql",
+          "mode": "run"
+        }
+      },
+      "query:Claim documents": {
+        "id": "query:Claim documents",
+        "contentComponent": "query",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "Claim documents",
+        "params": {
+          "file": "Claim documents.sql",
+          "mode": "run"
+        }
+      },
+      "requests:Claims": {
+        "id": "requests:Claims",
+        "contentComponent": "requests",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "Claims",
+        "params": {
+          "file": "Claims.http"
+        }
+      },
+      "kafka:Document added": {
+        "id": "kafka:Document added",
+        "contentComponent": "kafka",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "Document added",
+        "params": {
+          "file": "Document added.kafka"
+        }
+      },
+      "http-responses": {
+        "id": "http-responses",
+        "contentComponent": "httpResponses",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "HTTP responses"
+      },
+      "kafka-messages": {
+        "id": "kafka-messages",
+        "contentComponent": "kafkaMessages",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "Sent Kafka messages"
+      },
+      "studies": {
+        "id": "studies",
+        "contentComponent": "studies",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "Studies"
+      },
+      "resources": {
+        "id": "resources",
+        "contentComponent": "resources",
+        "tabComponent": "props.defaultTabComponent",
+        "title": "Resources"
+      }
+    },
+    "activeGroup": "2",
+    "edgeGroups": {
+      "left": {
+        "size": 300,
+        "visible": true,
+        "collapsed": true,
+        "collapsedSize": 35,
+        "group": {
+          "views": [
+            "studies",
+            "resources"
+          ],
+          "activeView": "studies",
+          "id": "edge-left",
+          "headerPosition": "left"
+        }
+      },
+      "right": {
+        "size": 360,
+        "visible": true,
+        "collapsed": true,
+        "collapsedSize": 35,
+        "group": {
+          "views": [],
+          "id": "edge-right",
+          "headerPosition": "right"
+        }
+      },
+      "bottom": {
+        "size": 240,
+        "visible": true,
+        "collapsed": true,
+        "collapsedSize": 35,
+        "group": {
+          "views": [],
+          "id": "edge-bottom",
+          "headerPosition": "bottom"
+        }
+      }
+    }
+  }
+}
