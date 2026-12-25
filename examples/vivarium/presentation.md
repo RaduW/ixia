@@ -1,5 +1,5 @@
 ## Developing with AI <!-- @start -->
-How to keep up with AI generated code   
+How to keep up with AI-generated code
 
 ## Development problems
 
@@ -172,7 +172,7 @@ Even a replay doesn't tell what the person running it had in mind
 - **Be dynamic:** change the story, see what happens, prove it is still correct
 - **Run against a live system,** like a REPL
 - **Read and write data easily,** with formatted output and room for custom viewers
-- **Leave a living, verifiable trace,** sit between documentation and system tests, 
+- **Leave a living, verifiable trace,** between documentation and system tests
 - **Versioned**, saved next to the code, with diffs readable by a human
 
 ## Vivarium <!-- @vivarium -->
@@ -184,7 +184,7 @@ Even a replay doesn't tell what the person running it had in mind
 - **My studies:** personal, saved as you work
 - **Templates:** requests, messages and queries ready to use in any study
 - **A study** is a directory of **text files**
-- Can live in **two places**, one versioned the other not versioned
+- Can live in **two places**, one versioned, the other not
 
 ## The resources panel <!-- @resources -->
 <!-- reveal -->
