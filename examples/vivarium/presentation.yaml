@@ -27,15 +27,20 @@ resources:
   note:         {url: "http://localhost:5173/?study=vivarium-tour&panel=Why%20two%20topics&embed=1", zoom: 1.3}
   story:        {url: "http://localhost:5173/?study=vivarium-tour&panel=A%20document%20is%20added&embed=1", zoom: 1.4}
 
-styles:
-  card:    "background: #f3f4f6; border-radius: 16px; padding: 0.8em 1em"                            # neutral
-  transparent:    "border-radius: 16px; padding: 0.8em 1em"
-  warning: "background: #fdecea; border: 1px solid #f3c2bd; border-radius: 16px; padding: 0.8em 1em"  # slightly red
-  info:    "background: #eaf2fd; border: 1px solid #c3d8f3; border-radius: 16px; padding: 0.8em 1em"  # pale blue, beside warning
-  good:    "background: #e9f7ef; border: 1px solid #bfe3cd; border-radius: 16px; padding: 0.8em 1em"  # pale green
+# The look: field-notes.css, with these fonts and panel styles.
+css: field-notes.css
+fonts:
+  headings: fonts/Newsreader-Medium.woff2
+
+styles:                       # a panel is a line on top, in its own colour (--line also colours its title)
+  card:        "--line: #111417; border-top: 3px solid #111417; padding: 0.8em 0.2em"  # neutral
+  transparent: "border-top: 3px solid transparent; padding: 0.8em 0.2em"               # no line, but level with the others
+  warning:     "--line: #c4361c; border-top: 3px solid #c4361c; padding: 0.8em 0.2em"  # red
+  info:        "--line: #111417; border-top: 3px solid #111417; padding: 0.8em 0.2em"  # a conclusion
+  good:        "--line: #1b6e47; border-top: 3px solid #1b6e47; padding: 0.8em 0.2em"  # green
 
 layouts:
-  left-right-conclusion:        # two cards side by side, the left one wider, and one below
+  left-right-conclusion:        # two panels side by side, the left one wider, and one below
     areas: |
       left right
       conclusion conclusion
@@ -49,7 +54,7 @@ layouts:
       bad
     rows: auto auto 1fr
     style: {good: good, bad: warning}
-  we-but:                       # two equal cards under a title
+  we-but:                       # two equal panels under a title
     areas: |
       title title
       we but

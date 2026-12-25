@@ -1,0 +1,47 @@
+/* Field notes: serif titles, plain paper, and a coloured line on top of a panel instead of a box.
+   The lines themselves are the `styles:` in presentation.yaml; each gives its panel's colour as --line. */
+
+:root {
+  --ink: #22262b;
+  --head: #111417;
+  --mute: #626b75;
+  --rule: #cdd3d9;
+  --panel: #edf0f3;   /* code */
+  --accent: #c4361c;
+  --good: #1b6e47;
+}
+html, body { background: #fafbfc; }
+
+.content :is(h1, h2, h3) { color: var(--head); font-weight: 500; letter-spacing: -0.02em; text-wrap: balance; }
+.content h2 { font-size: 1.65em; line-height: 1.15; }
+.content li::marker { color: var(--accent); }
+
+/* A panel's title: a heading, or a first line all in bold ("**Good for**") */
+.region .content h3 { color: var(--line, var(--head)); }
+.region .content > p:first-child > strong:only-child {
+  color: var(--line, var(--head));
+  font: 500 1.3em/1.2 var(--font-headings);
+}
+
+/* Tables: rules between the rows only; **✓** is green, the rest steps back */
+.content th { background: none; color: var(--mute); }
+.content :is(th, td) { border-width: 0 0 1px; padding: 0.5em 1em; }
+.content tbody td { color: var(--mute); }
+.content tbody td:first-child { color: var(--head); font-weight: 650; }
+.content td strong { color: var(--good); }
+
+/* The slides that open or close a part */
+.slide:is([data-ref$="@start"], [data-ref$="@vivarium"], [data-ref$="@demo"], [data-ref$="@end"]) .content {
+  color: #444c55;
+}
+.slide:is([data-ref$="@start"], [data-ref$="@vivarium"], [data-ref$="@demo"], [data-ref$="@end"]) :is(h1, h2) {
+  max-width: 900px;
+  margin-bottom: 0.35em;
+  color: var(--accent);
+  font-size: 3.4em;
+  line-height: 1.04;
+}
+
+.slide iframe { border-color: #9aa3ad; border-radius: 0; }
+.slide iframe:is([title="architecture"], [title="prompts"]) { border: 0; }  /* our own pages, on the same paper */
+.term-box { border-radius: 0; }

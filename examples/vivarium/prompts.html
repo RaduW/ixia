@@ -3,16 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>Prompts</title>
+<link rel="prefetch" href="fonts/Newsreader-Medium.woff2">
 <style>
+@font-face { font-family: Newsreader; src: url(fonts/Newsreader-Medium.woff2); font-weight: 500; }
 /* The prompts are the text of the <pre>s: edit them there. Copy puts one on the clipboard. */
 * { box-sizing: border-box; }
-body { margin: 0; padding: 20px; background: #f3f4f6; color: #16191d; font: 17px/1.45 Inter, system-ui, sans-serif; }
-h1 { font-size: 26px; line-height: 1.15; margin: 0 0 16px; }
-section { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+body { margin: 0; padding: 20px; background: #fafbfc; color: #16191d; font: 17px/1.45 Inter, system-ui, sans-serif; }
+h1 { font: 500 32px Newsreader, serif; line-height: 1.15; margin: 0 0 16px; }
+section { border-top: 3px solid #111417; padding: 14px 2px; margin-bottom: 14px; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
 h2 { font-size: 18px; margin: 0; }
-button { font: 600 15px inherit; font-family: inherit; min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #2f5bd3; color: #fff; cursor: pointer; }
-button.done { background: #1f8a4c; }
+button { font: 600 15px inherit; font-family: inherit; min-height: 36px; padding: 0 14px; border: 0; border-radius: 4px; background: #c4361c; color: #fff; cursor: pointer; }
+button.done { background: #1b6e47; }
 pre { margin: 0; white-space: pre-wrap; font: inherit; color: #3b434b; }
 </style>
 </head>

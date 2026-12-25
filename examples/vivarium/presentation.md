@@ -158,12 +158,12 @@ Even a replay doesn't tell what the person running it had in mind
 
 | | Current | Big picture | Details | Interactive | Persists |
 |---|---|---|---|---|---|
-| Documentation | – | ✓ | some | – | ✓ |
-| Diagrams | – | ✓ | – | – | ✓ |
-| Code | ✓ | – | ✓ | – | ✓ |
-| Tests | ✓ | some | ✓ | some | ✓ |
-| REPL | ✓ | – | ✓ | ✓ | – |
-| CLI | ✓ | some | ✓ | ✓ | – |
+| Documentation | – | **✓** | some | – | **✓** |
+| Diagrams | – | **✓** | – | – | **✓** |
+| Code | **✓** | – | **✓** | – | **✓** |
+| Tests | **✓** | some | **✓** | some | **✓** |
+| REPL | **✓** | – | **✓** | **✓** | – |
+| CLI | **✓** | some | **✓** | **✓** | – |
 
 ## Can one tool combine the good parts? <!-- @wishes -->
 

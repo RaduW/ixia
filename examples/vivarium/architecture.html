@@ -3,21 +3,23 @@
 <head>
 <meta charset="utf-8">
 <title>How Vivarium is connected</title>
+<link rel="prefetch" href="fonts/Newsreader-Medium.woff2">
 <style>
-html, body { margin: 0; height: 100%; background: #fff; }
+@font-face { font-family: Newsreader; src: url(fonts/Newsreader-Medium.woff2); font-weight: 500; }
+html, body { margin: 0; height: 100%; background: #fafbfc; }
 svg { display: block; width: 100%; height: 100%; }
 text { font-family: Inter, system-ui, sans-serif; fill: #16191d; text-anchor: middle; }
-.h { font-size: 40px; font-weight: 650; text-anchor: start; letter-spacing: -.01em; }
+.h { font-family: Newsreader, serif; font-size: 50px; font-weight: 500; fill: #111417; text-anchor: start; letter-spacing: -.01em; }
 .t { font-size: 25px; font-weight: 650; }
 .s { font-size: 20px; fill: #5f6872; }
 .l { font-size: 20px; fill: #3b434b; }
-.zone { fill: #f3f4f6; }
+.zone { fill: #edf0f3; }
 .box { fill: #fff; stroke: #cfd5db; stroke-width: 2; }
-.myc { fill: #e9f7ef; stroke: #1f8a4c; stroke-width: 2.5; }
-.viv { fill: #eaf2fd; stroke: #2f5bd3; stroke-width: 2.5; }
+.myc { fill: #e9f7ef; stroke: #1b6e47; stroke-width: 2.5; }
+.viv { fill: #fdf1ee; stroke: #c4361c; stroke-width: 2.5; }
 path { fill: none; stroke-width: 3; }
-.listen { stroke: #1f8a4c; stroke-dasharray: 9 7; animation: flow 1.2s linear infinite; }
-.act { stroke: #2f5bd3; }
+.listen { stroke: #1b6e47; stroke-dasharray: 9 7; animation: flow 1.2s linear infinite; }
+.act { stroke: #c4361c; }
 .inside { stroke: #9aa4ad; }
 @keyframes flow { to { stroke-dashoffset: -16; } }
 @media (prefers-reduced-motion: reduce) { .listen { animation: none; } }
@@ -26,26 +28,26 @@ path { fill: none; stroke-width: 3; }
 <body>
 <svg viewBox="0 0 1600 860" role="img" aria-label="Mycelium listens to the smarty services, Kafka, PostgreSQL and the bucket, and sends events to Vivarium's backend, which streams them to its frontend">
   <defs>
-    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10z" style="fill:#1f8a4c;stroke:none"/></marker>
-    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:#2f5bd3;stroke:none"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10z" style="fill:#1b6e47;stroke:none"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:#c4361c;stroke:none"/></marker>
   </defs>
   <text class="h" x="40" y="60">Mycelium listens, Vivarium shows</text>
 
-  <rect class="zone" x="40" y="100" width="560" height="620" rx="18"/>
+  <rect class="zone" x="40" y="100" width="560" height="620" rx="4"/>
   <text class="s" x="320" y="138">The system: smarty</text>
-  <rect class="box" x="80" y="165" width="480" height="150" rx="12"/>
+  <rect class="box" x="80" y="165" width="480" height="150" rx="4"/>
   <text class="t" x="320" y="205">Smarty services</text>
   <text class="s" x="320" y="243">claims · document-provider</text>
   <text class="s" x="320" y="273">integration</text>
   <path class="inside" d="M160 315V375M320 315V375M480 315V375"/>
-  <rect class="box" x="80" y="375" width="150" height="90" rx="12"/><text class="t" x="155" y="428">Kafka</text>
-  <rect class="box" x="245" y="375" width="150" height="90" rx="12"/><text class="t" x="320" y="428">Postgres</text>
-  <rect class="box" x="410" y="375" width="150" height="90" rx="12"/><text class="t" x="485" y="428">Buckets</text>
-  <rect class="box" x="80" y="520" width="480" height="90" rx="12"/>
+  <rect class="box" x="80" y="375" width="150" height="90" rx="4"/><text class="t" x="155" y="428">Kafka</text>
+  <rect class="box" x="245" y="375" width="150" height="90" rx="4"/><text class="t" x="320" y="428">Postgres</text>
+  <rect class="box" x="410" y="375" width="150" height="90" rx="4"/><text class="t" x="485" y="428">Buckets</text>
+  <rect class="box" x="80" y="520" width="480" height="90" rx="4"/>
   <text class="t" x="320" y="558">Logs, health, Temporal</text>
   <text class="s" x="320" y="590">what else the services leave behind</text>
 
-  <rect class="myc" x="760" y="165" width="240" height="445" rx="16"/>
+  <rect class="myc" x="760" y="165" width="240" height="445" rx="4"/>
   <text class="t" x="880" y="345">Mycelium</text>
   <text class="s" x="880" y="383">an HTTP proxy</text>
   <text class="s" x="880" y="411">and watchers</text>
@@ -53,10 +55,10 @@ path { fill: none; stroke-width: 3; }
   <path class="listen" d="M560 420H752" marker-end="url(#g)"/><text class="l" x="676" y="360">messages,</text><text class="l" x="676" y="385">rows, objects</text>
   <path class="listen" d="M560 565H752" marker-end="url(#g)"/><text class="l" x="668" y="550">log lines</text>
 
-  <rect class="viv" x="1220" y="165" width="340" height="170" rx="16"/>
+  <rect class="viv" x="1220" y="165" width="340" height="170" rx="4"/>
   <text class="t" x="1390" y="230">Vivarium frontend</text>
   <text class="s" x="1390" y="268">React, in the browser</text>
-  <rect class="viv" x="1220" y="440" width="340" height="170" rx="16"/>
+  <rect class="viv" x="1220" y="440" width="340" height="170" rx="4"/>
   <text class="t" x="1390" y="505">Vivarium backend</text>
   <text class="s" x="1390" y="543">Python, FastAPI</text>
   <path class="listen" d="M1000 525H1212" marker-end="url(#g)"/>
