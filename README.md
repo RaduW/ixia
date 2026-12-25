@@ -296,14 +296,16 @@ layout slide, `steps:` gives the order of the panels:
 
 | Key | Does |
 |---|---|
-| → Space PageDown `n`, click | next step, or the next slide once this one is built (see "Steps") |
-| ← Backspace PageUp `p`, click on the left fifth | previous step, or the previous slide (built) |
+| → Space PageDown `n` | next step, or the next slide once this one is built (see "Steps") |
+| ← Backspace PageUp `p` | previous step, or the previous slide (built) |
 | Shift+→ Shift+← | next / previous slide, skipping steps |
 | ↓ ↑, wheel or trackpad | scroll a slide that doesn't fit, or a pane of a layout slide that doesn't (they don't change slides) |
 | Home End | first slide / last slide (built) |
 | a number, then Enter | jump to that slide (built) |
 | `f` | full screen |
 | `t` | restart the timer |
+
+A click never changes slides, so you can click and select text anywhere on one.
 
 The slide number is in the address (`index.html#5`), so a reload stays on the slide (and on its step).
 

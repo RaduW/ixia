@@ -156,7 +156,7 @@ talk/
 
 ## 4. What it should do
 
-- **Navigation:** arrow keys, space, clicks; the slide number; jumping to a slide.
+- **Navigation:** arrow keys, space; the slide number; jumping to a slide.
 - **Markdown as written in Obsidian:** headings, lists, emphasis, code blocks, tables, images, links.
 - **Diagrams:** Mermaid code blocks and `.mermaid` files render as diagrams.
 - **Embedded pages:** a slide can be an interactive HTML page (an iframe), e.g. the FIFO lifecycle animation
@@ -198,7 +198,7 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
   a slide without steps gets none of these, so old decks build as before. The player hides what is numbered
   above the current step with `visibility: hidden` (the space is kept, and the fit sees the built slide),
   fades it in (200 ms ÷ the transition speed), and pans a tall slide to what a step brings. → Space
-  PageDown `n` and a click step, then move on; ← PageUp Backspace `p` step back, then go back onto a built
+  PageDown `n` step, then move on; ← PageUp Backspace `p` step back, then go back onto a built
   slide; Shift+→ / Shift+← skip steps (PageDown/PageUp step rather than skip, because clickers send them).
   Jumps (a number, End, the address) show a slide built, Home shows it at its start; sessionStorage keeps
   the step across a reload, so a rebuild on save stays where it was.
@@ -232,8 +232,9 @@ Later, not now: rebuilding and reloading on file changes; export to PDF or image
 - **Slide references in YAML:** `- pre.## Lifecycle: the end` is read by YAML as a mapping; Ixia turns it
   back into the text, so headings with `: ` need no quotes.
 - **Keys:** → Space PageDown `n` next; ← Backspace PageUp `p` previous; ↓ ↑ only scroll a slide that doesn't fit
-  (they never change slides); Home, End; a number and Enter jumps; `f` full screen. A click moves on; a click on the left
-  fifth goes back. The slide number is kept in the address (`#5`).
+  (they never change slides); Home, End; a number and Enter jumps; `f` full screen. A click never
+  changes slides (until December 2026 it moved on, or back on the left fifth: it got in the way of clicking and
+  selecting on a slide). The slide number is kept in the address (`#5`).
 - **Transitions** (`transition:` in the deck or the user config): `none`, `fade` (250 ms crossfade, the
   default) and `canvas`. `transition: {kind: …, speed: …}` adds a speed (0.1 to 10) that divides every
   timing (fade, flight, scrolling within a slide); each form sets only what it gives, so a speed in the user

@@ -719,45 +719,21 @@
     e.preventDefault();
   });
 
-  // A press moves the focus before the click arrives, so who had the keys is noted on the press.
-  let keysWereTaken = false;
-  deck.addEventListener("pointerdown", function () { keysWereTaken = pageHasKeys() || terminalHasKeys(); }, true);
-
+  // A click never changes slides: it only says who has the keys. In a terminal it gives them to the terminal;
+  // beside a page or terminal it takes them back.
   deck.addEventListener("click", function (e) {
     if (e.target.closest("a, button, input, select, textarea, summary")) return;
     if (String(window.getSelection())) return;  // selecting text
-    if (slides[current].kind === "page") {  // a click beside a page only takes the keys back
-      takeKeysBack();
-      updateChrome();
-      return;
+    const s = slides[current];
+    if (s.kind === "terminal" && e.target.closest(".slide.terminal")) {
+      if (s.session) s.session.focus();
+    } else {
+      const box = s.kind === "layout" && e.target.closest(".term-box");
+      const part = box && s.parts.find(function (p) { return p.content === box; });
+      if (!part) takeKeysBack();
+      else if (part.session) part.session.focus();
     }
-    if (slides[current].kind === "terminal") {  // a click in the terminal gives it the keys; beside it, back
-      if (e.target.closest(".slide.terminal")) {
-        if (slides[current].session) slides[current].session.focus();
-      } else {
-        takeKeysBack();
-      }
-      updateChrome();
-      return;
-    }
-    if (slides[current].kind === "layout") {
-      // In a terminal region a click gives it the keys; when a page or terminal had them, a click beside
-      // it takes them back; otherwise a click changes slides as usual.
-      const box = e.target.closest(".term-box");
-      const part = box && slides[current].parts.find(function (p) { return p.content === box; });
-      if (part) {
-        if (part.session) part.session.focus();
-        updateChrome();
-        return;
-      }
-      if (keysWereTaken) {
-        takeKeysBack();
-        updateChrome();
-        return;
-      }
-    }
-    if (e.clientX < window.innerWidth * 0.2) prev();
-    else next();
+    updateChrome();
   });
 
   // Keys an embedded page hands back (see KEY_BRIDGE in assets.py).
