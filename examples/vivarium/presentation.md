@@ -146,7 +146,7 @@ How can we speed up the bottlenecks?
 ## Panes: sessions
 
 ### Data <!-- @sessionsData -->
-Complex structures quickly become hard to read in a terminal
+Complex structures quickly become hard to handle in a terminal
 
 ### Memory <!-- @sessionsMemory -->
 The session is gone when you finish. In a few weeks not even you can recreate it
@@ -156,14 +156,14 @@ Even a replay doesn't tell what the person running it had in mind
 
 ## Nothing does it all <!-- @scores -->
 
-| | Current | Big picture | Details | Interactive | Shows data | Lasts |
-|---|---|---|---|---|---|---|
-| Documentation | – | ✓ | some | – | some | ✓ |
-| Diagrams | – | ✓ | – | – | – | ✓ |
-| Code | ✓ | – | ✓ | – | – | ✓ |
-| Tests | ✓ | some | ✓ | some | – | ✓ |
-| REPL | ✓ | – | ✓ | ✓ | – | – |
-| CLI | ✓ | some | ✓ | ✓ | – | – |
+| | Current | Big picture | Details | Interactive | Persists |
+|---|---|---|---|---|---|
+| Documentation | – | ✓ | some | – | ✓ |
+| Diagrams | – | ✓ | – | – | ✓ |
+| Code | ✓ | – | ✓ | – | ✓ |
+| Tests | ✓ | some | ✓ | some | ✓ |
+| REPL | ✓ | – | ✓ | ✓ | – |
+| CLI | ✓ | some | ✓ | ✓ | – |
 
 ## Can one tool combine the good parts? <!-- @wishes -->
 
@@ -207,21 +207,24 @@ Everything Mycelium hears, in the order it happened:
 - `workflow` runs in Temporal
 
 ## Filters <!-- @filters -->
-Rules, tried from top to bottom. The first that matches decides:
+Each rule is a `show` or a `hide`. They are tried from top to bottom, and the **first match** decides whether the event is shown or hidden:
 
 ```
-show: $.topic ==
-        "document-added"
-show: $.topic ==
-        "document-modified"
+show: $.topic == "document-added"
+hide: $.topic == "document-modified"
+      and $.payload.documentType
+          == "PHOTO"
+show: $.topic == "document-modified"
 else: hide
 ```
+
+So: every modified document, except the photos.
 
 <!-- pause -->
 An event opens in **its own view,** or as **JSON** with the `{}` switch: the field names to filter by.
 
 ## The same events, as a table <!-- @eventsTable -->
-The same two filters.
+The same filters.
 
 <!-- reveal -->
 - One row for each event
@@ -229,7 +232,7 @@ The same two filters.
 - Good for comparing many events
 
 ## The same events, first only <!-- @eventsFirst -->
-Still the same two filters.
+Still the same filters.
 
 <!-- reveal -->
 - One event, read as a record
@@ -308,11 +311,10 @@ from docs
 - **Text**: says why
 - **Request**: makes it happen
 - **Events**: show what happened
-- **Query**: shows the new state
-- **Bucket**: shows the files
+- **Query** and **Bucket**: show the new state
 
 <!-- pause -->
-**One story:** values can be extracted from a step and pass down to be used by other steps. 
+**One story:** values can be extracted from a step and passed down to be used by other steps.
 
 A story can be read as documentation or run as a test.
 

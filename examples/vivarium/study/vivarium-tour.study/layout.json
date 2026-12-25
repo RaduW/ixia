@@ -109,6 +109,12 @@
               "expression": "$.topic == \"document-added\""
             },
             {
+              "id": "photos",
+              "action": "hide",
+              "enabled": true,
+              "expression": "$.topic == \"document-modified\" and $.payload.documentType == \"PHOTO\""
+            },
+            {
               "id": "modified",
               "action": "show",
               "enabled": true,
@@ -155,6 +161,12 @@
               "expression": "$.topic == \"document-added\""
             },
             {
+              "id": "photos",
+              "action": "hide",
+              "enabled": true,
+              "expression": "$.topic == \"document-modified\" and $.payload.documentType == \"PHOTO\""
+            },
+            {
               "id": "modified",
               "action": "show",
               "enabled": true,
@@ -177,6 +189,12 @@
               "action": "show",
               "enabled": true,
               "expression": "$.topic == \"document-added\""
+            },
+            {
+              "id": "photos",
+              "action": "hide",
+              "enabled": true,
+              "expression": "$.topic == \"document-modified\" and $.payload.documentType == \"PHOTO\""
             },
             {
               "id": "modified",

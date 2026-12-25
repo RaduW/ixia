@@ -8,6 +8,9 @@ STUDY = Path(__file__).parent / "vivarium-tour.study"
 RULES = [
     {"id": "added", "action": "show", "enabled": True,
      "expression": '$.topic == "document-added"'},
+    # an exception goes above the rule it is an exception to
+    {"id": "photos", "action": "hide", "enabled": True,
+     "expression": '$.topic == "document-modified" and $.payload.documentType == "PHOTO"'},
     {"id": "modified", "action": "show", "enabled": True,
      "expression": '$.topic == "document-modified"'},
 ]
