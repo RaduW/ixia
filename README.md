@@ -74,6 +74,8 @@ fonts:                         # optional; by role: text, headings, code, termin
   text: Inter                  # a font name, used if installed
   headings: fonts/Serif.woff2  # or a font file (.woff2, .woff, .ttf, .otf), bundled
 
+css: my-look.css               # optional; a stylesheet of your own, on top of the player's (see "Your own look")
+
 scale:                         # optional; the body text's size, in % of the screen height
   min: 2.5%                    # denser slides scroll
   max: 4%                      # sparser slides stop growing (the size of fit: manual at zoom 1) (a slide's zoom scales both, for that slide)
@@ -130,6 +132,12 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
   [OFL 1.1](src/ixia/player/fonts/Inter.LICENSE)), and code in the system's monospace font. **Excalifont**,
   Excalidraw's hand-drawn font, is bundled too ([OFL 1.1](src/ixia/player/fonts/Excalifont.LICENSE)): ask for
   it by name (`text: Excalifont`, `headings: Excalifont`). A role left empty (`text:`) gets the system font.
+- **Your own look:** `css:` names a stylesheet that is loaded after the player's, so its rules win. The player's
+  colours are variables (`--ink`, `--mute`, `--rule`, `--panel`, `--accent`: set them on `:root`), text is in
+  `.content`, a layout's boxes are `.region`, and each slide carries its reference:
+  `.slide[data-ref$="@intro"] h2 { … }`. A variable set in a region's style (`card: "--label: #1b6e47; …"`)
+  can be used in the CSS. Files it names with `url()` are not copied; fonts go under `fonts:`. An example is
+  `examples/vivarium/field-notes.css`.
 - **Fit and zoom, at three levels:** `fit` and `zoom` can be set for the presentation (beside `slides:`, or in
   the user config), for a slide (`{section: pre.@intro, fit: manual, zoom: 1.5}`, or `fit:` and `zoom:` beside
   the regions of a layout slide) and for a pane (`left: {section: pre.@pros, fit: auto}`). The nearest `fit`
@@ -141,7 +149,7 @@ vault: ~/notes                 # optional; for ![[image]], when it isn't found a
     size and the auto ones still share theirs.
   - Images, diagrams, pages and terminals fill their space either way (a page's or terminal's zoom is on its
     resource).
-- **Settings for every deck** (`fonts`, `scale`, `vault`, `transition`, `fit`) go in `~/.config/ixia/config.yaml`; the deck file
+- **Settings for every deck** (`fonts`, `css`, `scale`, `vault`, `transition`, `fit`) go in `~/.config/ixia/config.yaml`; the deck file
   overrides them.
 
 ## Layouts

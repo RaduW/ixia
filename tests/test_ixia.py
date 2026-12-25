@@ -234,6 +234,21 @@ def test_inter_is_the_default_for_text_and_headings(tmp_path):
     assert '--font-code: ui-monospace,' in index
 
 
+def test_a_deck_can_bring_its_own_css(tmp_path):
+    write(tmp_path / "t.md", "## A\n\nText.\n")
+    css = write(tmp_path / "look.css", ".content h2 { color: red; }\n")
+    deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\ncss: look.css\n")
+    result = build(deck, tmp_path / "out")
+    index = (tmp_path / "out/index.html").read_text()
+    assert (tmp_path / "out/deck.css").read_text() == css.read_text()
+    assert index.index("player.css") < index.index("--font-text") < index.index('href="deck.css"')  # it has the last word
+    assert css.resolve() in result.inputs  # `ixia serve` rebuilds when it changes
+
+    plain = write(tmp_path / "e.yaml", "resources: {t: t.md}\nslides: [t.A]\n")
+    build(plain, tmp_path / "out2")
+    assert "deck.css" not in (tmp_path / "out2/index.html").read_text() and not (tmp_path / "out2/deck.css").exists()
+
+
 def test_excalifont_by_name(tmp_path):
     write(tmp_path / "t.md", "## A\n")
     deck = write(tmp_path / "d.yaml", "resources: {t: t.md}\nslides: [t.A]\nfonts: {text: excalifont, headings: Excalifont}\n")
@@ -345,6 +360,8 @@ def test_user_config_and_deck_override(tmp_path):
         ("resources: {t: t.txt}\nslides: [t]\n", "unknown kind of file"),
         ("resources: {t: t.md}\nslides: [t]\nscale: {min: 9%}\n", "larger than scale.max"),
         ("resources: {t: t.md}\nslides: [t]\ntheme: dark\n", "unknown keys: theme"),
+        ("resources: {t: t.md}\nslides: [t]\ncss: nope.css\n", "css file not found"),
+        ("resources: {t: t.md}\nslides: [t]\ncss: t.md\n", "must be a .css file"),
         ("resources: {t: t.md}\nslides: [t]\nfonts: {body: Inter}\n", "unknown font role"),
         ("resources: {t: t.md}\nslides: [t]\ntransition: wipe\n", "unknown transition `wipe`"),
         ("resources: {t: t.md}\nslides: [t]\ntransition: {kind: wipe}\n", "unknown transition `wipe`"),

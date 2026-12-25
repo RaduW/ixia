@@ -739,16 +739,23 @@ def build(deck_path: Path, out_dir: Path, user_config: Path | None = None, serve
         )
         if not served:
             warnings.append("terminal slides connect only when the deck is shown with `ixia serve`")
+    deck_css = ""
+    if deck.settings.css is not None:
+        (out_dir / "deck.css").write_text(deck.settings.css.read_text(encoding="utf-8"), encoding="utf-8")
+        deck_css = '<link rel="stylesheet" href="deck.css">'
     page = (player / "index.html").read_text(encoding="utf-8")
     page = (
         page.replace("{{TITLE}}", html.escape(deck.title))
         .replace("{{FONTS}}", _font_css(deck.settings, assets) + "\n" + code_css())
+        .replace("{{CSS}}", deck_css)
         .replace("{{MERMAID}}", mermaid_script)
         .replace("{{TERMINAL}}", terminal_scripts)
     )
     (out_dir / "index.html").write_text(page, encoding="utf-8")
     result.inputs = {deck_path.resolve(), *assets.sources}
     result.inputs |= {r.path.resolve() for r in deck.resources.values() if r.path is not None}
+    if deck.settings.css is not None:
+        result.inputs.add(deck.settings.css.resolve())
     if user_config is not None and user_config.is_file():
         result.inputs.add(user_config.resolve())
     return result

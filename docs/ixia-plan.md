@@ -88,7 +88,9 @@ Both forms are supported, and the build copies every image it finds into `assets
 
 ### Fonts
 
-No themes: one plain look, light. The deck file can choose the fonts, by role:
+One plain look, light, and no built-in themes. A deck that wants another look brings its own stylesheet
+(`css: my-look.css`, since December 2026), written to `deck.css` and loaded after the player's. The deck file
+can choose the fonts, by role:
 
 ```yaml
 fonts:
@@ -124,7 +126,7 @@ scale:
 
 ### Configuration
 
-Settings (`fonts`, `scale`, `vault`) can be written in two places:
+Settings (`fonts`, `css`, `scale`, `vault`) can be written in two places:
 
 - **The deck file**, for that deck.
 - **`~/.config/ixia/config.yaml`**, for every deck.

@@ -11,7 +11,7 @@ from ixia import BuildError
 
 FONT_ROLES = ("text", "headings", "code", "terminal")
 FONT_FILE_SUFFIXES = {".woff2": "woff2", ".woff": "woff", ".ttf": "truetype", ".otf": "opentype"}
-SETTING_KEYS = ("fonts", "scale", "vault", "transition", "fit", "zoom")
+SETTING_KEYS = ("fonts", "css", "scale", "vault", "transition", "fit", "zoom")
 ZOOM_RANGE = (0.25, 4.0)  # the presentation's zoom, a slide's and a region's
 FITS = ("auto", "manual")  # auto: text as large as fits, within scale.min/max; manual: zoom × a base size
 TRANSITIONS = ("none", "fade", "canvas")
@@ -52,6 +52,7 @@ def default_fonts() -> dict[str, Font]:
 @dataclass
 class Settings:
     fonts: dict[str, Font] = field(default_factory=default_fonts)
+    css: Path | None = None  # a stylesheet of the deck's own, loaded after the player's
     scale_min: float = DEFAULT_SCALE_MIN
     scale_max: float = DEFAULT_SCALE_MAX
     fit: str = "auto"
@@ -115,6 +116,14 @@ def apply_settings(settings: Settings, data: dict[str, Any], base_dir: Path, sou
                 settings.fonts[role] = BUILTIN_FONTS[value.lower()]
             else:
                 settings.fonts[role] = Font(name=value)
+
+    if "css" in data and data["css"] is not None:
+        css = resolve_path(str(data["css"]), base_dir)
+        if css.suffix.lower() != ".css":
+            raise BuildError(f"{source}: `css` must be a .css file, got `{data['css']}`")
+        if not css.is_file():
+            raise BuildError(f"{source}: css file not found: {css}")
+        settings.css = css
 
     if "scale" in data and data["scale"] is not None:
         scale = data["scale"]
