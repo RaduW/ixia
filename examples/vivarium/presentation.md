@@ -172,7 +172,7 @@ Even a replay doesn't tell what the person running it had in mind
 - **Be dynamic:** change the story, see what happens, prove it is still correct
 - **Run against a live system,** like a REPL
 - **Read and write data easily,** with formatted output and room for custom viewers
-- **Leave a living, verifiable trace** between documentation and system test: next to the code, versioned, with diffs a human can read
+- **Leave a living, verifiable trace** between documentation and system test: next to the code, versioned, with diffs readable by a human
 
 ## Vivarium <!-- @vivarium -->
 My attempt to answer these requirements.
