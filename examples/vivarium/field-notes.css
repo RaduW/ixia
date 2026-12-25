@@ -23,6 +23,10 @@ html, body { background: #fafbfc; }
   font: 500 1.3em/1.2 var(--font-headings);
 }
 
+/* A line under the title, for a region whose style sets --title-line */
+.region .content :is(h2, h3):first-child { border-bottom: var(--title-line, 0); }
+.region[style*="--title-line"] .content :is(h2, h3):first-child { padding-bottom: 0.45em; margin-bottom: 0.7em; }
+
 /* Tables: rules between the rows only; **✓** is green, the rest steps back */
 .content th { background: none; color: var(--mute); }
 .content :is(th, td) { border-width: 0 0 1px; padding: 0.5em 1em; }

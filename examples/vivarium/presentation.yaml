@@ -34,19 +34,23 @@ fonts:
 
 styles:                       # a panel is a line on top, in its own colour (--line also colours its title)
   card:        "--line: #111417; border-top: 3px solid #111417; padding: 0.8em 0.2em"  # neutral
-  transparent: "border-top: 3px solid transparent; padding: 0.8em 0.2em"               # no line, but level with the others
+  column:      "--line: #111417; --title-line: 3px solid #111417"                       # the line under its title instead
+  column-red:  "--line: #c4361c; --title-line: 3px solid #c4361c"
   warning:     "--line: #c4361c; border-top: 3px solid #c4361c; padding: 0.8em 0.2em"  # red
   info:        "--line: #111417; border-top: 3px solid #111417; padding: 0.8em 0.2em"  # a conclusion
   good:        "--line: #1b6e47; border-top: 3px solid #1b6e47; padding: 0.8em 0.2em"  # green
 
 layouts:
+  one:                          # a title with a line under it, and the rest of its section
+    areas: body
+    style: {body: "--title-line: 3px solid #111417"}
   left-right-conclusion:        # two panels side by side, the left one wider, and one below
     areas: |
       left right
       conclusion conclusion
     columns: 5fr 2fr
     rows: 1fr auto
-    style: {left: transparent, right: warning, conclusion: info}
+    style: {left: column, right: column-red, conclusion: info}
   good-over-bad:                # a way to understand software: what it is good for, over its problems
     areas: |
       title
@@ -69,6 +73,7 @@ layouts:
       c
       .
     rows: auto 1fr auto auto auto 1fr
+    style: {title: "--title-line: 3px solid #111417"}
   panel-notes:                  # a Vivarium panel, and what to say about it
     areas: panel notes
     columns: 1fr 1fr
@@ -97,8 +102,8 @@ slides:
   - {layout: good-over-bad, title: main.@repl, good: main.@replGood, bad: main.@replBad, steps: [bad]}
   - {layout: good-over-bad, title: main.@cli, good: main.@cliGood, bad: main.@cliBad, steps: [bad]}
   - {layout: three, title: main.@sessions, a: main.@sessionsData, b: main.@sessionsMemory, c: main.@sessionsMeaning, steps: [a, b, c]}
-  - main.@scores
-  - main.@wishes
+  - {layout: one, body: main.@scores}
+  - {layout: one, body: main.@wishes}
   - main.@vivarium
 
   # Claude writes a study in the console while the talk goes on
@@ -123,12 +128,12 @@ slides:
   - {layout: panel-notes, panel: http,         notes: main.@http}
   - {layout: panel-notes, panel: kafka,        notes: main.@kafka}
   - {layout: panel-notes, panel: note,         notes: main.@notes}
-  - main.@fuse
+  - {layout: one, body: main.@fuse}
   - story
 
   # Is the study in the console ready?
   - shell-big
   - main.@demo
 
-  - main.@conclusions
+  - {layout: one, body: main.@conclusions}
   - main.@end
