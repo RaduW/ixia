@@ -195,6 +195,7 @@ Even a replay doesn't tell what the person running it had in mind
 - **Read and write data easily,** with formatted output and room for custom viewers
 - **Leave a living, verifiable trace,** between documentation and system tests
 - **Versioned**, saved next to the code, with diffs readable by a human
+- **Be generated automatically,** from a ticket or simply a request to Claude
 
 ## Vivarium <!-- @vivarium -->
 
