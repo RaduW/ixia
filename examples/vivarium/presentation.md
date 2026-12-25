@@ -1,5 +1,5 @@
-## Writing software in the age of AI <!-- @start -->
-How to keep up with automatic code generation.
+## Developing with AI <!-- @start -->
+How to keep up with AI generated code   
 
 ## Development problems
 
@@ -118,7 +118,7 @@ How can we speed up the bottlenecks?
 <!-- @replGood -->
 **A powerful way to explore**
 - quite pleasant in Python
-- superb in Lisp dialects: Racket, Clojure
+- excellent in Lisp dialects: Racket, Clojure
 - transforms how you develop, explore and debug
 
 <!-- @replBad -->
@@ -172,22 +172,19 @@ Even a replay doesn't tell what the person running it had in mind
 - **Be dynamic:** change the story, see what happens, prove it is still correct
 - **Run against a live system,** like a REPL
 - **Read and write data easily,** with formatted output and room for custom viewers
-- **Leave a living, verifiable trace** between documentation and system test: next to the code, versioned, with diffs readable by a human
+- **Leave a living, verifiable trace,** sit between documentation and system tests, 
+- **Versioned**, saved next to the code, with diffs readable by a human
 
 ## Vivarium <!-- @vivarium -->
-My attempt to answer these requirements.
 
-At least in part: there is still a lot to work on. 
-
-No support for hierarchical details.
 
 ## The studies panel <!-- @studies -->
 <!-- reveal -->
 - **Project studies:** the reference, shared by the team, read-only
 - **My studies:** personal, saved as you work
 - **Templates:** requests, messages and queries ready to use in any study
-- A study is a directory of **text files**
-- Two directories, one for each area: easy to version, diff and share
+- **A study** is a directory of **text files**
+- Can live in **two places**, one versioned the other not versioned
 
 ## The resources panel <!-- @resources -->
 <!-- reveal -->
