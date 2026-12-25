@@ -99,6 +99,7 @@ slides:
   - {layout: good-over-bad, title: main.@diagrams, good: main.@diagramsGood, bad: main.@diagramsBad, steps: [bad]}
   - {layout: good-over-bad, title: main.@code, good: main.@codeGood, bad: main.@codeBad, steps: [bad]}
   - {layout: good-over-bad, title: main.@tests, good: main.@testsGood, bad: main.@testsBad, steps: [bad]}
+  - {layout: good-over-bad, title: main.@claude, good: main.@claudeGood, bad: main.@claudeBad, steps: [bad]}
   - {layout: good-over-bad, title: main.@repl, good: main.@replGood, bad: main.@replBad, steps: [bad]}
   - {layout: good-over-bad, title: main.@cli, good: main.@cliGood, bad: main.@cliBad, steps: [bad]}
   - {layout: three, title: main.@sessions, a: main.@sessionsData, b: main.@sessionsMemory, c: main.@sessionsMeaning, steps: [a, b, c]}

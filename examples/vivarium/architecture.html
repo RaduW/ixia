@@ -16,6 +16,7 @@ text { font-family: Inter, system-ui, sans-serif; fill: #16191d; text-anchor: mi
 .zone { fill: #edf0f3; }
 .box { fill: #fff; stroke: #cfd5db; stroke-width: 2; }
 .myc { fill: #e9f7ef; stroke: #1b6e47; stroke-width: 2.5; }
+.other { fill: #fafbfc; stroke: #9aa4ad; stroke-width: 2; stroke-dasharray: 6 6; }
 .viv { fill: #fdf1ee; stroke: #c4361c; stroke-width: 2.5; }
 path { fill: none; stroke-width: 3; }
 .listen { stroke: #1b6e47; stroke-dasharray: 9 7; animation: flow 1.2s linear infinite; }
@@ -26,7 +27,7 @@ path { fill: none; stroke-width: 3; }
 </style>
 </head>
 <body>
-<svg viewBox="0 0 1600 860" role="img" aria-label="Mycelium listens to the smarty services, Kafka, PostgreSQL and the bucket, and sends events to Vivarium's backend, which streams them to its frontend">
+<svg viewBox="0 0 1600 860" role="img" aria-label="Mycelium, one of possibly several, listens to the smarty services, Kafka, PostgreSQL and the bucket, and sends events to Vivarium's backend, which streams them to its frontend">
   <defs>
     <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10z" style="fill:#1b6e47;stroke:none"/></marker>
     <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:#c4361c;stroke:none"/></marker>
@@ -47,6 +48,9 @@ path { fill: none; stroke-width: 3; }
   <text class="t" x="320" y="558">Logs, health, Temporal</text>
   <text class="s" x="320" y="590">what else the services leave behind</text>
 
+  <!-- other mycelia that might exist, stacked behind -->
+  <rect class="other" x="796" y="129" width="240" height="445" rx="4"/>
+  <rect class="other" x="778" y="147" width="240" height="445" rx="4"/>
   <rect class="myc" x="760" y="165" width="240" height="445" rx="4"/>
   <text class="t" x="880" y="345">Mycelium</text>
   <text class="s" x="880" y="383">an HTTP proxy</text>
@@ -62,7 +66,7 @@ path { fill: none; stroke-width: 3; }
   <text class="t" x="1390" y="505">Vivarium backend</text>
   <text class="s" x="1390" y="543">Python, FastAPI</text>
   <path class="listen" d="M1000 525H1212" marker-end="url(#g)"/>
-  <text class="l" x="1108" y="482">events, as JSON</text><text class="l" x="1108" y="508">lines in a FIFO</text>
+  <text class="l" x="1126" y="482">events, as JSON</text><text class="l" x="1126" y="508">lines in a FIFO</text>
   <path class="act" d="M1390 432V343" marker-start="url(#b)" marker-end="url(#b)"/>
   <text class="l" x="1405" y="394" style="text-anchor:start">live stream, REST</text>
 

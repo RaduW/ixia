@@ -37,6 +37,8 @@ How can we speed up the bottlenecks?
 
 - read the tests
 
+- ask Claude to explain it to us
+
 ### Method problems
 
 <!-- @methodProblems -->
@@ -48,6 +50,8 @@ How can we speed up the bottlenecks?
 - it is overwhelming
 
 - the setup hides the point
+
+- you have to trust it
 
 ## Documentation <!-- @documentation -->
 
@@ -111,6 +115,22 @@ How can we speed up the bottlenecks?
 - full of details, like mocks, that are not central to what is tested
 - worst in static languages with heavy frameworks
 
+## Asking Claude to explain <!-- @claude -->
+
+## Panes: claude
+
+<!-- @claudeGood -->
+**Good for**
+- you set the level of detail
+- you can ask for further explanation
+- it reflects the current code (hopefully)
+
+<!-- @claudeBad -->
+**Problems**
+- not persistent: if we persist it, it becomes documentation
+- you don't see the live system, just an explanation
+- it can be quite time-consuming
+
 ## Explore it while it runs: the REPL <!-- @repl -->
 
 ## Panes: repl
@@ -162,6 +182,7 @@ Even a replay doesn't tell what the person running it had in mind
 | Diagrams | – | **✓** | – | – | **✓** |
 | Code | **✓** | – | **✓** | – | **✓** |
 | Tests | **✓** | some | **✓** | some | **✓** |
+| AI conversation | **✓** | **✓** | **✓** | some | – |
 | REPL | **✓** | – | **✓** | **✓** | – |
 | CLI | **✓** | some | **✓** | **✓** | – |
 
