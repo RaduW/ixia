@@ -326,7 +326,7 @@ Switch to Vivarium: [localhost:5173](http://localhost:5173)
 - Coding agents bring **new challenges and accentuate existing ones:** how do we stay on top and resolve the bottlenecks?
 - Luckily, it is **easier than ever to create tools** that help us understand, test and prove that software works as intended
 - Claude already creates **disposable scripts and programs** during implementation, on our behalf
-- We can invest some effort in **reusable tools,** 
+- We can/should invest some effort in building **reusable tools**
 
 # The End <!-- @end -->
 
